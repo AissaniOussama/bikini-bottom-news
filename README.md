@@ -5,7 +5,7 @@ Belegarbeit der Gruppe 2 im Fach IT-Infrastrukturen (HTW Berlin, Prof. Witt).
 Bikini Bottom News ist eine kleine Online-Zeitung. Sie läuft als Kubernetes-Anwendung auf dem k3s-Cluster der Gruppe (wikub20v bis wikub23v). Diese Datei beschreibt, wie die Anwendung gestartet und bedient wird. Messwerte und Begründungen stehen in den Dokumenten, die am Ende verlinkt sind.
 
 * Repository: https://github.com/AissaniOussama/bikini-bottom-news
-* Projektseite: https://aissaniousama.github.io/bikini-bottom-news/
+* Projektseite: https://aissanioussama.github.io/bikini-bottom-news/
 * Fertige Images (zu groß für die ZIP-Datei der Abgabe): https://github.com/AissaniOussama/bikini-bottom-news/releases/tag/v1.0
 
 ![Startseite im Normalbetrieb](docs/screenshots/01-startseite.png)
