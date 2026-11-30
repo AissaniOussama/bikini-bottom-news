@@ -1,0 +1,40 @@
+{
+  "werkzeug": "loadgen",
+  "szenario": "data5mb_1000_5s_strict",
+  "ziel": "https://news.bikini-bottom.test/api/media?name=lasttest.bin",
+  "aufgeloest": {
+    "news.bikini-bottom.test": "10.43.36.46"
+  },
+  "methode": "POST",
+  "zeitpunkt": "2026-11-21T12:47:21.265Z",
+  "anfragen": 1000,
+  "rampUpSekunden": 5,
+  "koerperBytes": 5242880,
+  "timeoutSekunden": 300,
+  "erlaubteStatus": "201",
+  "bestanden": true,
+  "beantwortet": 1000,
+  "ordentlichBeantwortet": 1000,
+  "unerlaubterStatus": 0,
+  "fehler": 0,
+  "status": {
+    "201": 1000
+  },
+  "fehlerArten": {},
+  "dauerMs": {
+    "min": 8980.46,
+    "mittel": 17084.11,
+    "p50": 17293.52,
+    "p90": 18566.23,
+    "p95": 18883.68,
+    "p99": 19223.86,
+    "max": 19344.8
+  },
+  "laufzeitSekunden": 21.33,
+  "anfragenJeSekunde": 46.87,
+  "gesendetBytes": 5242880000,
+  "gesendetMBitJeSekunde": 1965.98,
+  "maxGleichzeitig": 1000,
+  "maxStartverzugMs": 295.96,
+  "speicherSpitzeMB": 307.81
+}

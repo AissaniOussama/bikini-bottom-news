@@ -1,0 +1,15 @@
+{
+  "name": "bbn-alert-inbox",
+  "version": "1.0.0",
+  "description": "Posteingang für Alertmanager-Meldungen der Bikini Bottom News",
+  "private": true,
+  "type": "commonjs",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  }
+}

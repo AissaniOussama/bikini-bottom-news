@@ -1,0 +1,595 @@
+/* Bikini Bottom News, Gestaltung der Unterwasser-Zeitung.
+   Alles ist lokal: Schrift und Bilder liegen unter assets/, nichts kommt von fremden Servern.
+   Anzeigeschrift: Spongeboy von Tony Ostyn (Freeware), ergänzt um ß, ·, „ und …
+   Fließtext: Georgia, damit längere Texte gut lesbar bleiben. */
+
+@font-face {
+  font-family: "Spongeboy";
+  src: url("assets/spongeboy.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --tiefsee: #06283d;
+  --meer: #0b5675;
+  --lagune: #1fb6b0;
+  --schaum: #e3f2f0;
+  --papier: #fbf9f4;
+  --papier-dunkel: #f0ebdf;
+  --tinte: #15212b;
+  --tinte-text: #2b3742;
+  --tinte-hell: #56636f;
+  --koralle: #c4432c;
+  --seetang: #2e7d5b;
+  --schwamm: #f4c430;
+  --linie: #d9d1c0;
+  --rot: #b3261e;
+  --orange: #f08a00;
+  --schrift-anzeige: "Spongeboy", "Trebuchet MS", "Segoe UI", sans-serif;
+  --schrift-text: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --schrift-klein: "Segoe UI", "Trebuchet MS", Verdana, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--tinte-text);
+  font-family: var(--schrift-text);
+  font-size: 1.05rem;
+  line-height: 1.6;
+  /* Hintergrundbild liegt lokal unter assets/, die Farbe greift, solange es noch lädt */
+  background-color: var(--tiefsee);
+  background-image: url("assets/bikini-bottom.webp");
+  background-size: cover;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+a { color: var(--meer); text-underline-offset: 0.15em; }
+a:hover { color: var(--koralle); }
+
+:focus-visible {
+  outline: 3px solid var(--schwamm);
+  outline-offset: 2px;
+}
+
+/* Die Anzeigeschrift ist von Haus aus kräftig: kein künstliches Fett */
+h1, h2, h3 {
+  margin: 0 0 0.5em;
+  color: var(--tinte);
+  font-family: var(--schrift-anzeige);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+}
+
+.unsichtbar {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.sprungmarke {
+  position: absolute;
+  left: 0.5rem; top: -4rem;
+  z-index: 50;
+  padding: 0.5rem 1rem;
+  background: var(--schwamm);
+  color: var(--tinte);
+  font-family: var(--schrift-anzeige);
+}
+.sprungmarke:focus { top: 0.5rem; }
+
+/* ---------- Wasser und Luftblasen ---------- */
+
+.meer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.blase {
+  position: absolute;
+  bottom: -5rem;
+  width: 1.4rem; height: 1.4rem;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.05) 60%);
+  animation: aufsteigen 16s linear infinite;
+}
+.blase:nth-child(1) { left: 4%;  animation-duration: 15s; }
+.blase:nth-child(2) { left: 11%; width: 0.7rem; height: 0.7rem; animation-duration: 11s; animation-delay: 3s; }
+.blase:nth-child(3) { left: 23%; width: 2.1rem; height: 2.1rem; animation-duration: 21s; animation-delay: 6s; }
+.blase:nth-child(4) { left: 38%; width: 0.9rem; height: 0.9rem; animation-duration: 13s; animation-delay: 1s; }
+.blase:nth-child(5) { left: 55%; width: 1.6rem; height: 1.6rem; animation-duration: 18s; animation-delay: 8s; }
+.blase:nth-child(6) { left: 69%; width: 0.6rem; height: 0.6rem; animation-duration: 10s; animation-delay: 4s; }
+.blase:nth-child(7) { left: 80%; width: 2.4rem; height: 2.4rem; animation-duration: 24s; animation-delay: 2s; }
+.blase:nth-child(8) { left: 90%; width: 1rem; height: 1rem; animation-duration: 14s; animation-delay: 7s; }
+.blase:nth-child(9) { left: 96%; width: 1.5rem; height: 1.5rem; animation-duration: 19s; animation-delay: 11s; }
+
+@keyframes aufsteigen {
+  0%   { transform: translate(0, 0); opacity: 0; }
+  10%  { opacity: 0.9; }
+  50%  { transform: translate(1.5rem, -60vh); }
+  100% { transform: translate(-1rem, -125vh); opacity: 0; }
+}
+
+/* Nur noch Abstand unter dem Zeitungsblatt: Den Meeresboden zeigt das Hintergrundbild. */
+.meeresgrund {
+  position: relative;
+  z-index: 1;
+  height: 5.5rem;
+  margin-top: -1rem;
+}
+
+/* ---------- Banner für Ausfälle ---------- */
+
+.banner {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  padding: 0.75rem 1rem;
+  font-family: var(--schrift-anzeige);
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+}
+.banner__text { margin: 0; }
+.banner__zeichen {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.7rem; height: 1.7rem;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+}
+.banner--backend { background: var(--rot); color: #fff; }
+.banner--datenbank { background: var(--orange); color: #201300; }
+
+/* ---------- Zeitungsblatt ---------- */
+
+.blatt {
+  position: relative;
+  z-index: 1;
+  max-width: 76rem;
+  margin: 2rem auto 0;
+  padding: 0.9rem clamp(1rem, 4vw, 3rem) 2rem;
+  background: var(--papier);
+  border-top: 5px solid var(--tinte);
+  border-radius: 2px;
+  box-shadow: 0 1.5rem 3.5rem rgba(0, 20, 35, 0.5), 0 0 0 1px rgba(21, 33, 43, 0.12);
+}
+
+/* ---------- Zeitungskopf ---------- */
+
+.kopf { text-align: center; }
+
+.kopf__zeile {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.15rem 0 0.5rem;
+  border-bottom: 1px solid var(--tinte);
+  font-family: var(--schrift-anzeige);
+  font-size: 0.85rem;
+  letter-spacing: 0.03em;
+  color: var(--tinte-hell);
+}
+.kopf__zeile > :first-child { text-align: left; }
+.kopf__zeile > :last-child { text-align: right; }
+
+.kopf__titel {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(0.5rem, 2vw, 1.1rem);
+  margin: 1.1rem 0 0.35rem;
+  color: var(--tinte);
+  text-decoration: none;
+  font-family: var(--schrift-anzeige);
+  /* Die Schrift ist breit: der Name bleibt einzeilig und wächst mit der Fensterbreite */
+  font-size: clamp(1.35rem, 6vw, 4.9rem);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.kopf__titel:hover { color: var(--meer); }
+.kopf__signet { height: clamp(2.4rem, 7vw, 5.4rem); width: auto; flex: none; }
+
+/* Motto zwischen zwei feinen Linien */
+.kopf__motto {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0 0 0.9rem;
+  font-style: italic;
+  font-size: 0.98rem;
+  color: var(--tinte-hell);
+}
+.kopf__motto::before, .kopf__motto::after { content: ""; flex: 1; border-top: 1px solid var(--linie); }
+
+.navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1.5rem;
+  padding: 0.2rem 0;
+  border-top: 3px solid var(--tinte);
+  border-bottom: 1px solid var(--tinte);
+}
+.navigation__liste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.2rem;
+  margin: 0; padding: 0;
+  list-style: none;
+}
+.navigation__liste a {
+  display: block;
+  padding: 0.5rem 0.8rem 0.4rem;
+  color: var(--tinte);
+  font-family: var(--schrift-anzeige);
+  font-size: 1.08rem;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+.navigation__liste a:hover { color: var(--meer); }
+.navigation__liste a[aria-current="page"] { color: var(--meer); box-shadow: inset 0 -3px 0 var(--meer); }
+
+.kopfsuche { display: flex; align-items: center; gap: 0.5rem; }
+.kopfsuche input { width: 13rem; max-width: 100%; }
+
+/* Kurz notiert: Wetterzeile unter der Navigation */
+.ticker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.3rem 1.6rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--linie);
+  font-family: var(--schrift-anzeige);
+  font-size: 0.88rem;
+  letter-spacing: 0.02em;
+  color: var(--tinte-hell);
+}
+.ticker__marke {
+  padding: 0.05rem 0.55rem;
+  color: #fff;
+  background: var(--koralle);
+  border-radius: 2px;
+}
+.ticker__wert { color: var(--tinte); }
+
+/* ---------- Eingabefelder und Knöpfe ---------- */
+
+input, select, textarea, button { font: inherit; }
+
+input[type="text"], input[type="search"], input[type="password"], input[type="number"], select, textarea {
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  color: var(--tinte);
+  background: #fff;
+  border: 1px solid #b9b09d;
+  border-radius: 3px;
+  font-family: var(--schrift-klein);
+  font-size: 1rem;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--meer); }
+textarea { resize: vertical; }
+input[type="file"] { max-width: 100%; font-family: var(--schrift-klein); font-size: 0.95rem; }
+
+.knopf {
+  display: inline-block;
+  padding: 0.55rem 1.25rem 0.45rem;
+  color: #fff;
+  background: var(--tinte);
+  border: 0;
+  border-radius: 3px;
+  font-family: var(--schrift-anzeige);
+  font-size: 1.02rem;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.knopf:hover { background: var(--meer); }
+.knopf:active { transform: translateY(1px); }
+.knopf:disabled { opacity: 0.55; cursor: progress; }
+.knopf--klein { padding: 0.4rem 0.9rem 0.32rem; font-size: 0.95rem; }
+.knopf--hell { color: var(--tinte); background: var(--papier); box-shadow: inset 0 0 0 1px var(--tinte); }
+.knopf--hell:hover { background: #fff; }
+
+/* ---------- Ansichten ---------- */
+
+.ansicht { padding-top: 1.4rem; }
+.ansicht__titel {
+  margin-bottom: 0.6rem;
+  padding-bottom: 0.25rem;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  border-bottom: 2px solid var(--tinte);
+}
+.ansicht__info { margin: 0 0 1rem; color: var(--tinte-hell); font-family: var(--schrift-anzeige); font-size: 0.9rem; letter-spacing: 0.02em; }
+
+main:focus { outline: none; }
+
+/* Ressorts als Reiter wie in einer Zeitungsrubrik */
+.ressorts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin-bottom: 1.4rem;
+  border-bottom: 1px solid var(--linie);
+}
+.ressort-marke {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.85rem 0.35rem;
+  color: var(--tinte);
+  font-family: var(--schrift-anzeige);
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  box-shadow: inset 0 -3px 0 transparent;
+}
+.ressort-marke:hover { color: var(--meer); box-shadow: inset 0 -3px 0 var(--linie); }
+.ressort-marke[aria-current="true"] { color: var(--meer); box-shadow: inset 0 -3px 0 var(--meer); }
+.ressort-marke__zahl {
+  min-width: 1.3rem;
+  padding: 0 0.35rem;
+  border-radius: 1rem;
+  background: var(--papier-dunkel);
+  color: var(--tinte-hell);
+  font-family: var(--schrift-klein);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.artikelraster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0 2rem;
+}
+
+.karte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 1.2rem 0;
+  border-top: 1px solid var(--linie);
+}
+.karte__ressort, .artikel__ressort {
+  align-self: flex-start;
+  margin-bottom: 0.3rem;
+  color: var(--koralle);
+  font-family: var(--schrift-anzeige);
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.karte__ressort:hover, .artikel__ressort:hover { color: var(--tinte); }
+.karte__titel { font-size: 1.4rem; line-height: 1.18; margin-bottom: 0.55rem; }
+.karte__titel a { color: var(--tinte); text-decoration: none; }
+.karte__titel a:hover { color: var(--meer); text-decoration: underline; text-decoration-thickness: 2px; }
+.karte__teaser { margin: 0 0 0.75rem; color: var(--tinte-text); font-size: 1rem; line-height: 1.55; }
+.karte__meta, .artikel__meta {
+  margin: auto 0 0;
+  color: var(--tinte-hell);
+  font-family: var(--schrift-anzeige);
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+}
+
+/* Die Titelgeschichte steht über die ganze Breite */
+.karte--aufmacher {
+  grid-column: 1 / -1;
+  padding: 0.2rem 0 1.6rem;
+  border-top: 0;
+  border-bottom: 3px double var(--tinte);
+}
+.karte--aufmacher .karte__ressort::after { content: " \00b7  Titelgeschichte"; color: var(--tinte-hell); }
+.karte--aufmacher .karte__titel { font-size: clamp(1.9rem, 4.2vw, 3.1rem); line-height: 1.06; max-width: 62rem; }
+.karte--aufmacher .karte__teaser { font-size: 1.25rem; line-height: 1.5; max-width: 50rem; }
+
+/* Breite Bildschirme: drei Spalten mit senkrechten Trennlinien wie im Blatt */
+@media (min-width: 64rem) {
+  .artikelraster { grid-template-columns: repeat(3, 1fr); gap: 0 2.6rem; }
+  .karte:not(.karte--aufmacher)::before {
+    content: "";
+    position: absolute;
+    top: 1.2rem; bottom: 1.2rem; left: -1.3rem;
+    border-left: 1px solid var(--linie);
+  }
+  /* Die erste Karte jeder Zeile braucht keine Linie (Kind 1 ist die Titelgeschichte) */
+  .artikelraster > .karte:nth-child(3n + 2)::before { display: none; }
+}
+
+.mehr { margin-top: 1.6rem; text-align: center; }
+
+.zurueck { font-family: var(--schrift-anzeige); font-size: 0.95rem; letter-spacing: 0.02em; text-decoration: none; }
+.zurueck::before { content: "\2039\00a0"; }
+
+.artikel { max-width: 46rem; margin: 0 auto; }
+.artikel__titel { font-size: clamp(2rem, 5.5vw, 3.4rem); line-height: 1.05; }
+.artikel__teaser { font-size: 1.3rem; font-style: italic; line-height: 1.5; color: var(--tinte-hell); }
+.artikel__meta { padding: 0.55rem 0; margin-bottom: 1.4rem; border-top: 1px solid var(--tinte); border-bottom: 1px solid var(--linie); }
+.artikel__text p { margin: 0 0 1em; font-size: 1.12rem; line-height: 1.72; hyphens: auto; }
+.artikel__text p:first-child::first-letter {
+  float: left;
+  padding: 0.08em 0.12em 0 0;
+  font-family: var(--schrift-anzeige);
+  font-size: 3.6em;
+  line-height: 0.8;
+  color: var(--meer);
+}
+
+.suchformular label { display: block; margin-bottom: 0.3rem; font-family: var(--schrift-anzeige); font-size: 1rem; }
+.suchformular__zeile { display: flex; gap: 0.6rem; max-width: 40rem; }
+.suchformular { margin-bottom: 1rem; }
+
+.trefferliste { margin: 0; padding: 0; list-style: none; }
+.treffer { padding: 1rem 0; border-top: 1px solid var(--linie); }
+.treffer h2 { font-size: 1.4rem; margin-bottom: 0.3rem; }
+.treffer h2 a { color: var(--tinte); text-decoration: none; }
+.treffer h2 a:hover { color: var(--meer); text-decoration: underline; }
+.treffer p { margin: 0 0 0.3rem; }
+mark { padding: 0 0.15em; background: var(--schwamm); color: var(--tinte); border-radius: 2px; }
+
+.zweispaltig {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 2rem;
+  align-items: start;
+}
+
+.formular {
+  padding: 1.2rem 1.3rem 1.4rem;
+  background: #fff;
+  border: 1px solid var(--linie);
+  border-top: 3px solid var(--tinte);
+  border-radius: 2px;
+}
+.formular--schmal { max-width: 36rem; }
+.formular h2 { font-size: 1.55rem; }
+.formular__hinweis { margin: 0 0 1rem; font-size: 0.98rem; color: var(--tinte-hell); }
+.formular__meldung:not(:empty) { margin-top: 1rem; }
+.schluessel { margin-bottom: 2rem; border-top-color: var(--schwamm); }
+
+.feld { margin-bottom: 0.9rem; }
+.feld--kurz { max-width: 12rem; }
+.feld label { display: block; margin-bottom: 0.25rem; font-family: var(--schrift-anzeige); font-size: 0.98rem; letter-spacing: 0.02em; }
+.feld__zaehler { margin: 0.25rem 0 0; color: var(--tinte-hell); font-family: var(--schrift-klein); font-size: 0.8rem; }
+
+.briefliste { margin: 0; padding: 0; list-style: none; }
+.brief { padding: 0.9rem 0; border-top: 1px solid var(--linie); }
+.brief h3 { font-size: 1.2rem; margin-bottom: 0.25rem; }
+.brief p { margin: 0 0 0.3rem; overflow-wrap: anywhere; }
+.brief__meta { color: var(--tinte-hell); font-family: var(--schrift-anzeige); font-size: 0.82rem; letter-spacing: 0.02em; }
+
+.fortschritt { display: flex; align-items: center; gap: 0.7rem; margin-top: 1rem; font-family: var(--schrift-klein); font-size: 0.9rem; }
+progress { flex: 1; height: 0.9rem; accent-color: var(--meer); }
+meter { width: 100%; height: 0.9rem; }
+
+.stoppuhr { margin: 0.9rem 0 0; font-family: var(--schrift-anzeige); font-size: 1rem; color: var(--tinte-hell); }
+
+/* ---------- Meldungen in den Ansichten ---------- */
+
+.meldung {
+  margin: 0 0 1rem;
+  padding: 0.8rem 1rem;
+  border-left: 5px solid var(--tinte-hell);
+  border-radius: 2px;
+  background: #fff;
+  font-family: var(--schrift-klein);
+  font-size: 0.95rem;
+}
+.meldung p { margin: 0; }
+.meldung p + p, .meldung ul { margin: 0.4rem 0 0; }
+.meldung .knopf { margin-top: 0.6rem; }
+.meldung--fehler { border-color: var(--rot); background: #fde9e7; color: #5c0f0a; }
+.meldung--warnung { border-color: var(--orange); background: #fff1d6; color: #4a2c00; }
+.meldung--erfolg { border-color: var(--seetang); background: #e2f4ea; color: #12402c; }
+.meldung--info { border-color: var(--lagune); background: var(--schaum); color: #0b3d4a; }
+
+.laden { display: flex; align-items: center; gap: 0.6rem; padding: 1rem 0; color: var(--tinte-hell); font-family: var(--schrift-anzeige); }
+.laden::before {
+  content: "";
+  width: 1rem; height: 1rem;
+  border-radius: 50%;
+  border: 2px solid var(--meer);
+  border-top-color: transparent;
+  animation: drehen 0.9s linear infinite;
+}
+@keyframes drehen { to { transform: rotate(360deg); } }
+
+/* ---------- Tabellen und Kennzahlen ---------- */
+
+.tabelle-rahmen { overflow-x: auto; margin-top: 1rem; }
+table { width: 100%; border-collapse: collapse; font-family: var(--schrift-klein); font-size: 0.88rem; }
+caption { padding: 0.3rem 0; text-align: left; font-family: var(--schrift-anzeige); font-size: 1rem; }
+th, td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--linie); text-align: left; vertical-align: middle; }
+th { color: var(--tinte-hell); font-family: var(--schrift-anzeige); font-weight: 400; font-size: 0.82rem; letter-spacing: 0.04em; }
+td.zahl, th.zahl { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kennung { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.85em; overflow-wrap: anywhere; }
+
+.kennzahlen { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0.6rem 0 0; }
+.kennzahlen dt { font-family: var(--schrift-anzeige); }
+.kennzahlen dd { margin: 0; overflow-wrap: anywhere; }
+
+/* ---------- Fußzeile ---------- */
+
+.fuss { margin-top: 2.8rem; padding-top: 1rem; border-top: 3px solid var(--tinte); font-family: var(--schrift-klein); }
+.fuss__titel { margin-bottom: 0.7rem; font-size: 1.15rem; color: var(--tinte); }
+.status { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.7rem 1.2rem; margin: 0; }
+.status__eintrag dt { font-family: var(--schrift-anzeige); font-size: 0.82rem; letter-spacing: 0.03em; color: var(--tinte-hell); }
+.status__eintrag dd { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--tinte); overflow-wrap: anywhere; }
+.fuss__impressum {
+  margin: 1.4rem 0 0;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--linie);
+  font-family: var(--schrift-anzeige);
+  font-size: 0.9rem;
+  letter-spacing: 0.02em;
+  color: var(--tinte);
+  text-align: center;
+}
+.fuss__klein { margin: 0.4rem 0 0; font-family: var(--schrift-text); font-size: 0.82rem; color: var(--tinte-hell); text-align: center; }
+
+.lampe { display: inline-flex; align-items: center; gap: 0.4rem; }
+.lampe::before { content: ""; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #9aa5ad; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.12); }
+.lampe--gruen::before { background: #2fa866; }
+.lampe--rot::before { background: var(--rot); }
+.lampe--orange::before { background: var(--orange); }
+
+/* ---------- Kleine Bildschirme und Vorlieben ---------- */
+
+@media (max-width: 40rem) {
+  body { font-size: 1rem; }
+  .blatt { margin-top: 0; border-radius: 0; }
+  .kopf__zeile { justify-content: center; }
+  .kopf__zeile span:not(.kopf__datum) { display: none; }
+  .kopf__titel { gap: 0.5rem; }
+  .navigation { justify-content: center; }
+  .navigation__liste { justify-content: center; }
+  .navigation__liste a { padding: 0.4rem 0.5rem 0.3rem; font-size: 0.95rem; }
+  .kopfsuche { width: 100%; padding-bottom: 0.4rem; }
+  .kopfsuche input { width: auto; flex: 1; }
+  .ticker { gap: 0.2rem 1rem; font-size: 0.8rem; }
+  .suchformular__zeile { flex-direction: column; align-items: stretch; }
+  .banner { justify-content: flex-start; font-size: 0.95rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .blase { animation: none; display: none; }
+  .laden::before { animation-duration: 3s; }
+  .knopf { transition: none; }
+}
+
+@media print {
+  body { background: #fff; }
+  .meer, .meeresgrund, .banner, .navigation, .ticker, .fuss__status, .mehr { display: none !important; }
+  .blatt { box-shadow: none; margin: 0; max-width: none; border-top: 0; }
+}

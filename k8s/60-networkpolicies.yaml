@@ -1,0 +1,196 @@
+# Netzwerkregeln im Namespace bbn.
+# Grundsatz: Eingehend ist alles verboten, jede erlaubte Verbindung steht
+# einzeln hier. NetworkPolicies wirken additiv, eine Verbindung ist erlaubt,
+# sobald eine Regel sie zulässt.
+# Probes des Kubelet kommen vom Node selbst und sind davon nicht betroffen.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: bbn
+  labels:
+    app: bbn
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  # Leerer Selektor: gilt für jeden Pod im Namespace.
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+# Nur Traefik darf das Frontend ansprechen.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-to-frontend
+  namespace: bbn
+  labels:
+    app: frontend
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  podSelector:
+    matchLabels:
+      app: frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        # Beide Selektoren in EINEM Eintrag: Namespace UND Pod müssen passen.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# Nur Traefik darf die WAF ansprechen.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-to-waf
+  namespace: bbn
+  labels:
+    app: waf
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  podSelector:
+    matchLabels:
+      app: waf
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# Die API ist nur über die WAF erreichbar, nie direkt von Traefik.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-waf-to-api
+  namespace: bbn
+  labels:
+    app: api
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  podSelector:
+    matchLabels:
+      app: api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: waf
+      ports:
+        - protocol: TCP
+          port: 3000
+---
+# Nur drei Dienste dürfen zur Datenbank: API, Exporter und Backup.
+# Die Pods der Backup-Jobs tragen dafür das Label app=db-backup.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-db-clients
+  namespace: bbn
+  labels:
+    app: db
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  podSelector:
+    matchLabels:
+      app: db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: ["api", "db-exporter", "db-backup"]
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+# Prometheus aus dem Monitoring-Namespace darf Metriken abholen:
+# bei der API auf Port 3000, beim Datenbank-Exporter auf Port 9187.
+# Eine Regel für beide Ziele. Auf dem jeweils anderen Port lauscht nichts.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-monitoring-scrape
+  namespace: bbn
+  labels:
+    app: bbn
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: ["api", "db-exporter"]
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: bbn-monitoring
+          podSelector:
+            matchLabels:
+              app: prometheus
+      ports:
+        - protocol: TCP
+          port: 3000
+        - protocol: TCP
+          port: 9187
+---
+# Die Datenbank darf von sich aus keine Verbindungen aufbauen, nur DNS.
+# Antworten auf eingehende Verbindungen bleiben möglich, weil die Regeln
+# zustandsbehaftet arbeiten. Ein übernommener Datenbank-Pod kann so keine
+# Daten nach außen schicken.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-deny-egress
+  namespace: bbn
+  labels:
+    app: db
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  podSelector:
+    matchLabels:
+      app: db
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

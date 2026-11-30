@@ -1,0 +1,112 @@
+# Alertmanager: bündelt Alerts von Prometheus und verschickt Benachrichtigungen.
+# Die Konfiguration liegt im Secret alertmanager-config (Datei alertmanager.yml).
+# Das Secret erzeugt scripts/deploy.sh aus der Vorlage scripts/alertmanager.yml.tmpl,
+# weil die Datei eine externe Webhook-Adresse enthalten kann.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+  namespace: bbn-monitoring
+  labels:
+    app: alertmanager
+    tier: monitoring
+    part-of: bikini-bottom-news
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alertmanager
+  template:
+    metadata:
+      labels:
+        app: alertmanager
+        tier: monitoring
+        part-of: bikini-bottom-news
+        version: "0.28"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.28.1
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config.file=/etc/alertmanager/alertmanager.yml
+            - --storage.path=/alertmanager
+            - --web.listen-address=:9093
+            # Einzelne Instanz, deshalb kein Cluster-Protokoll.
+            - --cluster.listen-address=
+          ports:
+            - name: http
+              containerPort: 9093
+          # Readiness: Konfiguration geladen, Alerts können angenommen werden.
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # Liveness: Prozess antwortet.
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 4
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alertmanager
+              readOnly: true
+            - name: data
+              mountPath: /alertmanager
+      volumes:
+        - name: config
+          secret:
+            secretName: alertmanager-config
+        # Stummschaltungen und Benachrichtigungsstand gehen bei einem Neustart verloren.
+        # Für die Belegarbeit genügt das, die Alerts selbst kommen von Prometheus erneut.
+        - name: data
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager-svc
+  namespace: bbn-monitoring
+  labels:
+    app: alertmanager
+    tier: monitoring
+    part-of: bikini-bottom-news
+spec:
+  type: ClusterIP
+  selector:
+    app: alertmanager
+  ports:
+    - name: http
+      port: 9093
+      targetPort: http

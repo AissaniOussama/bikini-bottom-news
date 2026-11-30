@@ -1,0 +1,320 @@
+# API: Node.js-Dienst mit Autoscaler.
+# Reihenfolge in dieser Datei: Konfiguration, Services, Deployment, HPA, PDB.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: bbn
+  labels:
+    app: api
+    tier: backend
+    part-of: bikini-bottom-news
+data:
+  # Nur unkritische Einstellungen. Passwörter und der API-Schlüssel
+  # kommen aus Secrets. Nach einer Änderung hier:
+  # kubectl -n bbn rollout restart deployment/api
+  PORT: "3000"
+  DB_HOST: "db-svc"
+  DB_PORT: "5432"
+  # 6 Pods mal 10 Verbindungen bleiben unter max_connections=100 der Datenbank.
+  DB_POOL_MAX: "10"
+  # Plätze für die gleichzeitige Erstellung des Wochenrückblicks je Pod.
+  RENDER_SLOTS: "4"
+  REPORT_DURATION_MS: "2000"
+  REPORT_CPU_MS: "150"
+  # 8 MiB, passend zum Upload-Formular. Die WAF lässt bis 10 MiB durch.
+  MAX_UPLOAD_BYTES: "8388608"
+  # 0 bedeutet unbegrenzt. Uploads werden als Datenstrom gelesen
+  # und belegen deshalb kaum Arbeitsspeicher.
+  MAX_PARALLEL_UPLOADS: "0"
+  # Überlastschutz: Obergrenze gleichzeitig gelesener Uploads je Pod. Bewusst
+  # großzügig, ein enger Wert (16) hat im Lasttest die WAF zum Überlaufen gebracht.
+  UPLOAD_SLOTS: "512"
+  LOG_LEVEL: "info"
+---
+# Normaler Service: verteilt nur auf Pods mit bestandener Readiness-Probe.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-svc
+  namespace: bbn
+  labels:
+    app: api
+    tier: backend
+    part-of: bikini-bottom-news
+spec:
+  type: ClusterIP
+  selector:
+    app: api
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+---
+# Diagnose-Service: erreicht auch Pods, die NICHT bereit sind.
+# Nur die WAF-Route /api/health nutzt ihn. So kann ein laufender API-Pod
+# bei einem Datenbank-Ausfall selbst melden, dass die Datenbank fehlt.
+# Über api-svc käme in diesem Fall gar keine Antwort mehr an.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-diag-svc
+  namespace: bbn
+  labels:
+    app: api
+    tier: backend
+    part-of: bikini-bottom-news
+spec:
+  type: ClusterIP
+  publishNotReadyAddresses: true
+  selector:
+    app: api
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: bbn
+  labels:
+    app: api
+    tier: backend
+    part-of: bikini-bottom-news
+spec:
+  # Bewusst KEIN Feld replicas: Die Anzahl gehört dem HPA.
+  # Ein fester Wert würde bei jedem kubectl apply die Skalierung zurücksetzen.
+  revisionHistoryLimit: 3
+  # Ein neuer Pod muss 5 s stabil bereit sein, bevor der nächste alte geht.
+  minReadySeconds: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Nie unter die gewünschte Anzahl fallen, Updates ohne Unterbrechung.
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+        tier: backend
+        part-of: bikini-bottom-news
+        version: "1.0"
+    spec:
+      automountServiceAccountToken: false
+      # Die API wartet nach SIGTERM 5 s und führt laufende Anfragen bis zu 30 s
+      # zu Ende. 45 s lassen dafür genug Luft, bevor der Kubelet hart beendet.
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        # uid 1000 ist der Benutzer node im Image.
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      # Replicas möglichst auf verschiedene Worker legen. ScheduleAnyway,
+      # damit der HPA auch dann skalieren kann, wenn ein Worker fehlt.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: api
+      initContainers:
+        # Start-Reihenfolge: erst die Datenbank, dann die API.
+        # Die Wartezeit ist auf 2 Minuten begrenzt. Fällt die Datenbank länger aus,
+        # startet die API trotzdem (sie verbindet sich erst bei Bedarf) und kann
+        # über /api/health melden, dass die Datenbank fehlt. Ohne diese Grenze
+        # würden neue Pods bei einem Datenbank-Ausfall für immer im Init hängen.
+        - name: wait-for-db
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              i=0
+              until nc -z -w 2 db-svc 5432; do
+                i=$((i + 1))
+                if [ "$i" -ge 60 ]; then
+                  echo "Datenbank nach 2 Minuten nicht erreichbar, API startet trotzdem."
+                  exit 0
+                fi
+                echo "Warte auf db-svc:5432 ($i)"
+                sleep 2
+              done
+              echo "Datenbank erreichbar."
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi
+          securityContext:
+            runAsNonRoot: true
+            # busybox läuft sonst als root, 65534 ist nobody.
+            runAsUser: 65534
+            runAsGroup: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      containers:
+        - name: api
+          image: bbn-api:1.0
+          # Es gibt keine Registry. Das Image wird auf die Nodes importiert.
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: api-config
+          env:
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: POSTGRES_DB
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: POSTGRES_PASSWORD
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: api-keys
+                  key: API_KEY
+            # Der Pod-Name erscheint in Antworten und Logs,
+            # damit die Lastverteilung sichtbar wird.
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          # Gibt dem Prozess bis zu 60 s zum Starten, ohne die Liveness zu lockern.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          # Readiness fragt die Datenbank ab. Ohne Datenbank bekommt der Pod
+          # keinen Verkehr mehr, wird aber NICHT neu gestartet.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # Liveness prüft nur den Prozess. Ein Datenbank-Ausfall darf hier nicht
+          # durchschlagen, sonst würden alle API-Pods sinnlos neu starten.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            # Der HPA rechnet relativ zu diesem CPU-Request (60 % sind 90m).
+            requests:
+              cpu: 150m
+              memory: 128Mi
+            # CPU: Prüfsummen über große Uploads brauchen kurzzeitig einen ganzen Kern.
+            # RAM: Bei mehreren hundert parallelen Uploads zählen auch die
+            # Netzwerkpuffer des Kernels zum Speicher des Pods (gemessen bis 306Mi).
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            # Die API schreibt nichts auf die Platte, /tmp ist nur Reserve
+            # für die Laufzeitumgebung.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api
+  namespace: bbn
+  labels:
+    app: api
+    tier: backend
+    part-of: bikini-bottom-news
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api
+  # Zwei als Minimum, damit ein einzelner Pod-Ausfall nichts unterbricht.
+  # Sechs als Maximum: 6 mal 500m CPU passen neben den anderen Diensten
+  # auf drei Worker mit je 2 CPU.
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    # Schnell hochskalieren: Last kommt bei den Tests schlagartig.
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 15
+    # Langsam herunter, damit kurze Pausen nicht sofort Pods kosten.
+    scaleDown:
+      stabilizationWindowSeconds: 120
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+---
+# Bei geplanten Arbeiten (z. B. kubectl drain) bleibt immer ein Pod übrig.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api
+  namespace: bbn
+  labels:
+    app: api
+    tier: backend
+    part-of: bikini-bottom-news
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: api

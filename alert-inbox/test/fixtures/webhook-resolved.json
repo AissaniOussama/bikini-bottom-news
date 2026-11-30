@@ -1,0 +1,40 @@
+{
+  "receiver": "alert-inbox",
+  "status": "resolved",
+  "alerts": [
+    {
+      "status": "resolved",
+      "labels": {
+        "alertname": "DatenbankNichtErreichbar",
+        "severity": "critical",
+        "app": "db",
+        "namespace": "bbn"
+      },
+      "annotations": {
+        "summary": "Die Datenbank der Bikini Bottom News antwortet nicht",
+        "description": "pg_up ist seit 30 Sekunden 0. Artikel, Suche und Leserbriefe fallen aus."
+      },
+      "startsAt": "2026-11-15T20:14:30.123Z",
+      "endsAt": "2026-11-15T20:19:45.5Z",
+      "generatorURL": "http://prometheus-0:9090/graph?g0.expr=pg_up+%3D%3D+0&g0.tab=1",
+      "fingerprint": "c1f0a4d3b2e59876"
+    }
+  ],
+  "groupLabels": {
+    "alertname": "DatenbankNichtErreichbar"
+  },
+  "commonLabels": {
+    "alertname": "DatenbankNichtErreichbar",
+    "severity": "critical",
+    "app": "db",
+    "namespace": "bbn"
+  },
+  "commonAnnotations": {
+    "summary": "Die Datenbank der Bikini Bottom News antwortet nicht",
+    "description": "pg_up ist seit 30 Sekunden 0. Artikel, Suche und Leserbriefe fallen aus."
+  },
+  "externalURL": "http://alertmanager-0:9093",
+  "version": "4",
+  "groupKey": "{}:{alertname=\"DatenbankNichtErreichbar\"}",
+  "truncatedAlerts": 0
+}

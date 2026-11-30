@@ -1,0 +1,51 @@
+{
+  "werkzeug": "k6",
+  "szenario": "report_sustained",
+  "ziel": "https://news.bikini-bottom.test",
+  "zielIp": "10.43.36.46",
+  "zeitpunkt": "2026-11-16T00:10:36.184Z",
+  "bestanden": true,
+  "laufzeitSekunden": 182.01,
+  "anfragen": 541,
+  "anfragenJeSekunde": 2.97,
+  "fehlerquote": 0,
+  "checks": {
+    "bestanden": 1082,
+    "fehlgeschlagen": 0
+  },
+  "status": {
+    "429": 0,
+    "2xx": 541,
+    "3xx": 0,
+    "4xx_sonstige": 0,
+    "5xx": 0,
+    "keine_antwort": 0
+  },
+  "dauerMs": {
+    "min": 2003.63,
+    "mittel": 2021.47,
+    "p50": 2005.91,
+    "p90": 2009.81,
+    "p95": 2017.83,
+    "p99": 2671.27,
+    "max": 2676.62
+  },
+  "iterationen": 541,
+  "verworfeneIterationen": 0,
+  "maxVUs": 30,
+  "gesendetBytes": 39578,
+  "empfangenBytes": 420917,
+  "thresholds": [
+    {
+      "metric": "checks",
+      "threshold": "rate==1",
+      "ok": true
+    },
+    {
+      "metric": "http_req_failed",
+      "threshold": "rate==0",
+      "ok": true
+    }
+  ],
+  "endpunkt": "POST /api/reports/weekly"
+}

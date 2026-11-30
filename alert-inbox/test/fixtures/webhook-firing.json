@@ -1,0 +1,51 @@
+{
+  "receiver": "alert-inbox",
+  "status": "firing",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "DatenbankNichtErreichbar",
+        "severity": "critical",
+        "app": "db",
+        "namespace": "bbn"
+      },
+      "annotations": {
+        "summary": "Die Datenbank der Bikini Bottom News antwortet nicht",
+        "description": "pg_up ist seit 30 Sekunden 0. Artikel, Suche und Leserbriefe fallen aus."
+      },
+      "startsAt": "2026-11-15T20:14:30.123Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus-0:9090/graph?g0.expr=pg_up+%3D%3D+0&g0.tab=1",
+      "fingerprint": "c1f0a4d3b2e59876"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "PodNichtBereit",
+        "severity": "warning",
+        "namespace": "bbn",
+        "pod": "api-6c9f7d5b8-x2k4q"
+      },
+      "annotations": {
+        "summary": "Pod api-6c9f7d5b8-x2k4q ist nicht bereit",
+        "description": "Der Pod meldet seit über 1 Minute keine Bereitschaft."
+      },
+      "startsAt": "2026-11-15T20:15:00Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus-0:9090/graph?g0.expr=kube_pod_status_ready&g0.tab=1",
+      "fingerprint": "0a1b2c3d4e5f6071"
+    }
+  ],
+  "groupLabels": {
+    "alertname": "DatenbankNichtErreichbar"
+  },
+  "commonLabels": {
+    "namespace": "bbn"
+  },
+  "commonAnnotations": {},
+  "externalURL": "http://alertmanager-0:9093",
+  "version": "4",
+  "groupKey": "{}:{alertname=\"DatenbankNichtErreichbar\"}",
+  "truncatedAlerts": 0
+}

@@ -1,0 +1,16 @@
+# Namespace für die Lasttests von Bikini Bottom News.
+#
+# Benutzung: loadtests/run.sh legt ihn bei jedem Lauf selbst an
+# (kubectl apply -f loadtests/k8s/00-namespace.yaml). Er ist getrennt von bbn,
+# damit die Lasterzeuger die Ressourcen und NetworkPolicies der Anwendung
+# nicht berühren. Die Jobs sprechen die Anwendung nur über Traefik an, also
+# auf demselben Weg wie ein Browser.
+# Aufräumen: scripts/teardown.sh löscht den Namespace mit.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bbn-loadtest
+  labels:
+    app: loadtest
+    tier: ops
+    part-of: bikini-bottom-news

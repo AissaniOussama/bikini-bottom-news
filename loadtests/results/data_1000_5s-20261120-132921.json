@@ -1,0 +1,51 @@
+{
+  "werkzeug": "k6",
+  "szenario": "data_1000_5s",
+  "ziel": "https://news.bikini-bottom.test",
+  "zielIp": "10.43.36.46",
+  "zeitpunkt": "2026-11-20T12:29:28.132Z",
+  "bestanden": true,
+  "laufzeitSekunden": 5.01,
+  "anfragen": 1000,
+  "anfragenJeSekunde": 199.65,
+  "fehlerquote": 0,
+  "checks": {
+    "bestanden": 2000,
+    "fehlgeschlagen": 0
+  },
+  "status": {
+    "429": 0,
+    "2xx": 1000,
+    "3xx": 0,
+    "4xx_sonstige": 0,
+    "5xx": 0,
+    "keine_antwort": 0
+  },
+  "dauerMs": {
+    "min": 5.38,
+    "mittel": 13.22,
+    "p50": 7.74,
+    "p90": 11.91,
+    "p95": 22.69,
+    "p99": 178.73,
+    "max": 222.72
+  },
+  "iterationen": 1000,
+  "verworfeneIterationen": 0,
+  "maxVUs": 1000,
+  "gesendetBytes": 1630263,
+  "empfangenBytes": 1801181,
+  "thresholds": [
+    {
+      "metric": "checks",
+      "threshold": "rate==1",
+      "ok": true
+    },
+    {
+      "metric": "http_req_failed",
+      "threshold": "rate==0",
+      "ok": true
+    }
+  ],
+  "endpunkt": "POST /api/leserbriefe"
+}

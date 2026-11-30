@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#fbf9f4"/>
+  <!-- derselbe Anker wie im Zeitungskopf, verkleinert und ohne Kette -->
+  <g transform="translate(-1.9 -15) scale(0.96) rotate(-14 32 44)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#16212b" fill="#16212b">
+      <circle cx="32" cy="30" r="5.2" fill="none" stroke-width="5.6"/>
+      <path d="M18.5 41H45.5M32 35V69M12.5 55Q14.5 71.5 32 71.5Q49.5 71.5 51.5 55" fill="none" stroke-width="9.4"/>
+      <path d="M6.2 58L12.5 44.2L18.8 57.4ZM45.2 57.4L51.5 44.2L57.8 58Z" stroke-width="3.6"/>
+    </g>
+    <g stroke="#41576c" fill="#41576c">
+      <circle cx="32" cy="30" r="5.2" fill="none" stroke-width="2.6"/>
+      <path d="M18.5 41H45.5M32 35V69M12.5 55Q14.5 71.5 32 71.5Q49.5 71.5 51.5 55" fill="none" stroke-width="5.6"/>
+      <path d="M6.2 58L12.5 44.2L18.8 57.4ZM45.2 57.4L51.5 44.2L57.8 58Z" stroke-width="0"/>
+    </g>
+  </g>
+</svg>

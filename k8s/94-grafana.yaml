@@ -1,0 +1,278 @@
+# Grafana: zeigt die Dashboards. Datenquellen und Dashboards werden beim Start
+# aus ConfigMaps geladen (Provisioning), von Hand muss nichts eingerichtet werden.
+# Die Dashboards selbst stehen in 95-grafana-dashboards.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+  namespace: bbn-monitoring
+  labels:
+    app: grafana
+    tier: monitoring
+    part-of: bikini-bottom-news
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus-svc.bbn-monitoring.svc:9090
+        isDefault: true
+        editable: false
+        jsonData:
+          httpMethod: POST
+          timeInterval: 15s
+      - name: Alertmanager
+        uid: alertmanager
+        type: alertmanager
+        access: proxy
+        url: http://alertmanager-svc.bbn-monitoring.svc:9093
+        editable: false
+        jsonData:
+          implementation: prometheus
+          handleGrafanaManagedAlerts: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-provider
+  namespace: bbn-monitoring
+  labels:
+    app: grafana
+    tier: monitoring
+    part-of: bikini-bottom-news
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: bikini-bottom-news
+        orgId: 1
+        folder: Bikini Bottom News
+        type: file
+        disableDeletion: true
+        allowUiUpdates: false
+        updateIntervalSeconds: 30
+        options:
+          path: /etc/grafana/dashboards
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: grafana-data
+  namespace: bbn-monitoring
+  labels:
+    app: grafana
+    tier: monitoring
+    part-of: bikini-bottom-news
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: bbn-monitoring
+  labels:
+    app: grafana
+    tier: monitoring
+    part-of: bikini-bottom-news
+spec:
+  replicas: 1
+  # Recreate, weil das Volume (RWO) nur von einem Pod genutzt werden kann.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+        tier: monitoring
+        part-of: bikini-bottom-news
+        version: "12.1"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 472
+        runAsGroup: 472
+        fsGroup: 472
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Grafana startet erst, wenn Prometheus erreichbar ist.
+        - name: wait-for-prometheus
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - until nc -z prometheus-svc 9090; do echo "warte auf prometheus-svc:9090"; sleep 2; done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      containers:
+        - name: grafana
+          image: grafana/grafana:12.1.1
+          imagePullPolicy: IfNotPresent
+          env:
+            # Admin-Zugang kommt aus dem Secret, das scripts/deploy.sh erzeugt.
+            - name: GF_SECURITY_ADMIN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-admin
+                  key: GF_SECURITY_ADMIN_USER
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-admin
+                  key: GF_SECURITY_ADMIN_PASSWORD
+            # Kein Zugriff ohne Anmeldung, keine Selbstregistrierung.
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "false"
+            - name: GF_USERS_ALLOW_SIGN_UP
+              value: "false"
+            - name: GF_SERVER_HTTP_PORT
+              value: "3000"
+            - name: GF_SERVER_DOMAIN
+              value: grafana.bikini-bottom.test
+            - name: GF_SERVER_ROOT_URL
+              value: https://grafana.bikini-bottom.test/
+            - name: GF_SECURITY_COOKIE_SECURE
+              value: "true"
+            # Der Cluster hat keinen freien Internetzugang, also keine Abfragen nach außen.
+            - name: GF_ANALYTICS_REPORTING_ENABLED
+              value: "false"
+            - name: GF_ANALYTICS_CHECK_FOR_UPDATES
+              value: "false"
+            - name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES
+              value: "false"
+            - name: GF_PLUGINS_PREINSTALL_DISABLED
+              value: "true"
+            - name: GF_NEWS_NEWS_FEED_ENABLED
+              value: "false"
+            - name: GF_LOG_MODE
+              value: console
+            - name: GF_PATHS_DATA
+              value: /var/lib/grafana
+            - name: GF_PATHS_PROVISIONING
+              value: /etc/grafana/provisioning
+            - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
+              value: /etc/grafana/dashboards/bbn-uebersicht.json
+          ports:
+            - name: http
+              containerPort: 3000
+          # Readiness: Grafana meldet, dass auch seine Datenbank antwortet.
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # Liveness: nur der Port, damit eine langsame Antwort keinen Neustart auslöst.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 4
+          # Der erste Start legt die Datenbank an und dauert länger.
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            # Unsicher: Grafana schreibt nur nach /var/lib/grafana und /tmp.
+            # Falls der Start an einem Schreibfehler scheitert, hier auf false stellen.
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/grafana
+            - name: tmp
+              mountPath: /tmp
+            # Das Image setzt GF_PATHS_LOGS auf /var/log/grafana. Mit dem schreibgeschützten
+            # Dateisystem braucht der Pfad ein eigenes Volume, falls Grafana ihn anlegt.
+            - name: logs
+              mountPath: /var/log/grafana
+            - name: datasources
+              mountPath: /etc/grafana/provisioning/datasources
+              readOnly: true
+            - name: dashboard-provider
+              mountPath: /etc/grafana/provisioning/dashboards
+              readOnly: true
+            - name: dashboards
+              mountPath: /etc/grafana/dashboards
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: grafana-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: logs
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: datasources
+          configMap:
+            name: grafana-datasources
+        - name: dashboard-provider
+          configMap:
+            name: grafana-dashboard-provider
+        - name: dashboards
+          configMap:
+            name: grafana-dashboards
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana-svc
+  namespace: bbn-monitoring
+  labels:
+    app: grafana
+    tier: monitoring
+    part-of: bikini-bottom-news
+spec:
+  type: ClusterIP
+  selector:
+    app: grafana
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

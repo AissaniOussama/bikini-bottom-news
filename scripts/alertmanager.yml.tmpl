@@ -1,0 +1,63 @@
+# Vorlage für die Konfiguration des Alertmanagers.
+# scripts/deploy.sh erzeugt daraus die Datei alertmanager.yml
+# und legt sie als Secret alertmanager-config im Namespace bbn-monitoring ab.
+#
+# Platzhalter: Die Zeile mit dem Platzhalter (weiter unten, allein in einer Zeile,
+# ohne Einrückung) wird vom Skript vollständig ersetzt.
+#   Ohne ALERT_WEBHOOK_URL: durch eine leere Zeile.
+#   Mit ALERT_WEBHOOK_URL: durch einen Block mit 4 Leerzeichen Einrückung,
+#   der dem Empfänger alert-inbox einen zweiten Kanal hinzufügt.
+#   Discord (https://discord.com/api/webhooks/...):
+#       discord_configs:
+#         - webhook_url: '<URL>'
+#           send_resolved: true
+#   Slack (https://hooks.slack.com/services/...):
+#       slack_configs:
+#         - api_url: '<URL>'
+#           send_resolved: true
+# Ein weiterer Block webhook_configs ist an dieser Stelle nicht erlaubt,
+# weil der Schlüssel im Empfänger schon vorkommt.
+# Die Adresse ist ein Geheimnis, deshalb steht sie nie im Repository.
+
+global:
+  resolve_timeout: 5m
+
+route:
+  # Alle Alerts gehen an die alert-inbox im Cluster.
+  receiver: alert-inbox
+  # Gleichnamige Alerts (zum Beispiel mehrere Pods) kommen als eine Nachricht.
+  group_by: ["alertname"]
+  group_wait: 10s
+  group_interval: 1m
+  # Eskalationsstufe 1 (warning): Erinnerung alle 30 Minuten.
+  repeat_interval: 30m
+  routes:
+    # Eskalationsstufe 2 (critical): ohne Wartezeit und mit kürzerer Erinnerung.
+    - matchers:
+        - severity="critical"
+      receiver: alert-inbox
+      group_wait: 0s
+      group_interval: 30s
+      repeat_interval: 10m
+
+inhibit_rules:
+  # Ist die kritische Stufe eines Alerts aktiv, schweigt die Warnstufe desselben Alerts.
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity="warning"
+    equal: ["alertname", "namespace", "pod", "container", "service", "job", "instance"]
+  # Fällt die Datenbank aus, sind die API-Pods als Folge nicht bereit.
+  # Gemeldet wird dann nur die Ursache, nicht die Folge.
+  - source_matchers:
+      - alertname="DatenbankNichtErreichbar"
+    target_matchers:
+      - alertname=~"ApiNichtVerfuegbar|BackendReplicasFehlen"
+
+receivers:
+  - name: alert-inbox
+    webhook_configs:
+      - url: http://alert-inbox-svc.bbn-monitoring.svc:8080/webhook
+        send_resolved: true
+        max_alerts: 0
+__EXTRA_RECEIVER__

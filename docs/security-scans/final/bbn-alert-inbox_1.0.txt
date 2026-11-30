@@ -1,0 +1,62 @@
+
+Report Summary
+
+┌────────────────────────────────────────────────────────────┬──────────┬─────────────────┐
+│                           Target                           │   Type   │ Vulnerabilities │
+├────────────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ /projekt/images/bbn-alert-inbox_1.0.tar.gz (alpine 3.24.4) │  alpine  │       10        │
+├────────────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/package.json                                           │ node-pkg │        0        │
+└────────────────────────────────────────────────────────────┴──────────┴─────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+/projekt/images/bbn-alert-inbox_1.0.tar.gz (alpine 3.24.4)
+==========================================================
+Total: 10 (UNKNOWN: 0, LOW: 4, MEDIUM: 6, HIGH: 0, CRITICAL: 0)
+
+┌────────────┬─────────────────┬──────────┬────────┬───────────────────┬───────────────┬────────────────────────────────────────────────────────────┐
+│  Library   │  Vulnerability  │ Severity │ Status │ Installed Version │ Fixed Version │                           Title                            │
+├────────────┼─────────────────┼──────────┼────────┼───────────────────┼───────────────┼────────────────────────────────────────────────────────────┤
+│ libcrypto3 │ CVE-2026-107496 │ MEDIUM   │ fixed  │ 3.5.9-r0          │ 3.5.9-r1      │ openssl: openssl: Denial of Service via crafted EC         │
+│            │                 │          │        │                   │               │ certificate in CMS encryption...                           │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-107496                │
+│            ├─────────────────┤          │        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-95691  │          │        │                   │               │ openssl: openssl: Denial of Service via overlapping QUIC   │
+│            │                 │          │        │                   │               │ CRYPTO frame processing                                    │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-95691                 │
+│            ├─────────────────┤          │        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-95692  │          │        │                   │               │ openssl: OpenSSL: Denial of Service via out-of-bounds read │
+│            │                 │          │        │                   │               │ in AES-GCM-SIV                                             │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-95692                 │
+│            ├─────────────────┼──────────┤        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-88822  │ LOW      │        │                   │               │ openssl: openssl: Information disclosure via uninitialized │
+│            │                 │          │        │                   │               │ memory in QUIC peer detection                              │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-88822                 │
+│            ├─────────────────┤          │        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-88823  │          │        │                   │               │ openssl: OpenSSL: Message authentication bypass via        │
+│            │                 │          │        │                   │               │ zero-length AAD update                                     │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-88823                 │
+├────────────┼─────────────────┼──────────┤        │                   │               ├────────────────────────────────────────────────────────────┤
+│ libssl3    │ CVE-2026-107496 │ MEDIUM   │        │                   │               │ openssl: openssl: Denial of Service via crafted EC         │
+│            │                 │          │        │                   │               │ certificate in CMS encryption...                           │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-107496                │
+│            ├─────────────────┤          │        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-95691  │          │        │                   │               │ openssl: openssl: Denial of Service via overlapping QUIC   │
+│            │                 │          │        │                   │               │ CRYPTO frame processing                                    │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-95691                 │
+│            ├─────────────────┤          │        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-95692  │          │        │                   │               │ openssl: OpenSSL: Denial of Service via out-of-bounds read │
+│            │                 │          │        │                   │               │ in AES-GCM-SIV                                             │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-95692                 │
+│            ├─────────────────┼──────────┤        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-88822  │ LOW      │        │                   │               │ openssl: openssl: Information disclosure via uninitialized │
+│            │                 │          │        │                   │               │ memory in QUIC peer detection                              │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-88822                 │
+│            ├─────────────────┤          │        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-88823  │          │        │                   │               │ openssl: OpenSSL: Message authentication bypass via        │
+│            │                 │          │        │                   │               │ zero-length AAD update                                     │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-88823                 │
+└────────────┴─────────────────┴──────────┴────────┴───────────────────┴───────────────┴────────────────────────────────────────────────────────────┘

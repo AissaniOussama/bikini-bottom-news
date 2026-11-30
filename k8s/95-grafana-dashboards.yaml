@@ -1,0 +1,6324 @@
+# Dashboards für Grafana als ConfigMap.
+# Grafana lädt die drei Dateien beim Start aus /etc/grafana/dashboards (Provisioning, siehe 94-grafana.yaml).
+#   bbn-uebersicht.json  Verfügbarkeit, Replicas, Verkehr am Ingress, aktive Alerts, Neustarts
+#   bbn-api.json         Latenz je Route, Wochenrückblick, Render-Plätze, Warteschlange, HPA, Uploads
+#   bbn-ressourcen.json  CPU und Speicher je Pod relativ zu den Limits, Datenbank
+# Die uid der Dashboards ist fest, damit Verweise und Lesezeichen stabil bleiben.
+# Die Datenquelle wird über die feste uid prometheus angesprochen.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: bbn-monitoring
+  labels:
+    app: grafana
+    tier: monitoring
+    part-of: bikini-bottom-news
+data:
+  bbn-uebersicht.json: |
+    {
+     "uid": "bbn-uebersicht",
+     "title": "BBN Übersicht",
+     "description": "Verfügbarkeit, Replicas, Verkehr am Ingress, aktive Alerts und Neustarts der Bikini Bottom News.",
+     "tags": [
+      "bbn",
+      "uebersicht"
+     ],
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": false,
+     "graphTooltip": 1,
+     "timezone": "browser",
+     "refresh": "15s",
+     "time": {
+      "from": "now-1h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "5s",
+       "15s",
+       "30s",
+       "1m",
+       "5m"
+      ]
+     },
+     "annotations": {
+      "list": [
+       {
+        "builtIn": 1,
+        "type": "dashboard",
+        "name": "Annotations & Alerts",
+        "datasource": {
+         "type": "grafana",
+         "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)"
+       }
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "links": [
+      {
+       "type": "dashboards",
+       "tags": [
+        "bbn"
+       ],
+       "title": "BBN Dashboards",
+       "asDropdown": true,
+       "icon": "external link",
+       "includeVars": false,
+       "keepTime": true,
+       "targetBlank": false
+      }
+     ],
+     "panels": [
+      {
+       "id": 1,
+       "type": "row",
+       "title": "Verfügbarkeit je Dienst (jetzt)",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "Frontend",
+       "description": "Mindestens eine Replica des Frontends ist bereit.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "min(kube_deployment_status_replicas_available{namespace=\"bbn\",deployment=\"frontend\"} > bool 0)",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "green",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "AUSFALL",
+             "color": "red",
+             "index": 0
+            },
+            "1": {
+             "text": "verfügbar",
+             "color": "green",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 2,
+       "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "WAF",
+       "description": "Mindestens eine Replica der WAF ist bereit.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "min(kube_deployment_status_replicas_available{namespace=\"bbn\",deployment=\"waf\"} > bool 0)",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "green",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "AUSFALL",
+             "color": "red",
+             "index": 0
+            },
+            "1": {
+             "text": "verfügbar",
+             "color": "green",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 3,
+       "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Backend (API)",
+       "description": "Mindestens eine Replica der API ist bereit. Rot bedeutet Ausfall des Backends.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "min(kube_deployment_status_replicas_available{namespace=\"bbn\",deployment=\"api\"} > bool 0)",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "green",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "AUSFALL",
+             "color": "red",
+             "index": 0
+            },
+            "1": {
+             "text": "verfügbar",
+             "color": "green",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 4,
+       "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Datenbank",
+       "description": "PostgreSQL antwortet dem Exporter (pg_up). Rot auch dann, wenn der Exporter selbst nicht antwortet.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "min(pg_up{job=\"db-exporter\"} and on (job, instance) up{job=\"db-exporter\"} == 1) or min(up{job=\"db-exporter\"}) * 0",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "green",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "AUSFALL",
+             "color": "red",
+             "index": 0
+            },
+            "1": {
+             "text": "verfügbar",
+             "color": "green",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 5,
+       "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Aktive Alerts",
+       "description": "Anzahl der gerade ausgelösten Alerts.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "0"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 6,
+       "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Pods nicht bereit",
+       "description": "Laufende oder wartende Pods ohne Bereitschaft.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "count(kube_pod_status_ready{namespace=~\"bbn|bbn-monitoring\",condition=\"true\"} == 0 and on (namespace, pod) kube_pod_status_phase{namespace=~\"bbn|bbn-monitoring\",phase=~\"Pending|Running\"} == 1) or vector(0)",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "0"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 7,
+       "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "id": 8,
+       "type": "row",
+       "title": "Verfügbarkeit im gewählten Zeitraum",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "bargauge",
+       "title": "Anteil der Zeit mit mindestens einer bereiten Replica",
+       "description": "Gemessen über kube-state-metrics und pg_up im gewählten Zeitraum.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "avg by (deployment) (avg_over_time((kube_deployment_status_replicas_available{namespace=\"bbn\"} > bool 0)[$__range:1m]))",
+         "editorMode": "code",
+         "legendFormat": "{{deployment}}",
+         "range": false,
+         "instant": true
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "avg(avg_over_time(pg_up{job=\"db-exporter\"}[$__range]))",
+         "editorMode": "code",
+         "legendFormat": "db",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "min": 0,
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.99
+           },
+           {
+            "color": "green",
+            "value": 0.999
+           }
+          ]
+         },
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten",
+         "max": 1,
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "minVizHeight": 10,
+        "minVizWidth": 0
+       },
+       "id": 9,
+       "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 8,
+        "h": 7
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Replicas gewünscht und verfügbar",
+       "description": "Weicht verfügbar länger von gewünscht ab, fehlen Replicas.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_deployment_spec_replicas{namespace=\"bbn\"}",
+         "editorMode": "code",
+         "legendFormat": "{{deployment}} gewünscht",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_deployment_status_replicas_available{namespace=\"bbn\"}",
+         "editorMode": "code",
+         "legendFormat": "{{deployment}} verfügbar",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "C",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_statefulset_status_replicas_ready{namespace=\"bbn\"}",
+         "editorMode": "code",
+         "legendFormat": "{{statefulset}} bereit",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 10,
+       "gridPos": {
+        "x": 8,
+        "y": 6,
+        "w": 8,
+        "h": 7
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Verfügbare Replicas der Überwachung",
+       "description": "Prometheus, Grafana, Alertmanager, kube-state-metrics und alert-inbox.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_deployment_status_replicas_available{namespace=\"bbn-monitoring\"}",
+         "editorMode": "code",
+         "legendFormat": "{{deployment}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 11,
+       "gridPos": {
+        "x": 16,
+        "y": 6,
+        "w": 8,
+        "h": 7
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "id": 12,
+       "type": "row",
+       "title": "Verkehr am Ingress (Traefik)",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Request-Rate je Dienst",
+       "description": "Anfragen je Sekunde, die Traefik an die Dienste weiterreicht.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (service) (rate(traefik_service_requests_total{service=~\"bbn-.+\"}[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "{{service}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 13,
+       "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "5xx-Quote je Dienst",
+       "description": "Anteil der Antworten mit Status 5xx. Warnung ab 1 %, kritisch ab 5 %.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (service) (rate(traefik_service_requests_total{service=~\"bbn-.+\",code=~\"5..\"}[$__rate_interval])) / sum by (service) (rate(traefik_service_requests_total{service=~\"bbn-.+\"}[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "{{service}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.01
+           },
+           {
+            "color": "red",
+            "value": 0.05
+           }
+          ]
+         },
+         "min": 0,
+         "max": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 14,
+       "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Antworten nach Statuscode",
+       "description": "Verteilung der Statuscodes über alle Dienste.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (code) (rate(traefik_service_requests_total{service=~\"bbn-.+\"}[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "{{code}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 15,
+       "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Antwortzeit am Ingress (p95)",
+       "description": "95. Perzentil je Dienst aus dem Histogramm von Traefik. Der Dienst der WAF enthält auch Wochenrückblick und Uploads.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le, service) (rate(traefik_service_request_duration_seconds_bucket{service=~\"bbn-.+\"}[$__rate_interval])))",
+         "editorMode": "code",
+         "legendFormat": "{{service}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 1
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 16,
+       "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Anfragen je Entrypoint",
+       "description": "Gesamter Verkehr an Traefik (web, websecure und interne Entrypoints).",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (entrypoint) (rate(traefik_entrypoint_requests_total[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "{{entrypoint}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 17,
+       "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "id": 18,
+       "type": "row",
+       "title": "Alerts und Neustarts",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "table",
+       "title": "Aktive Alerts",
+       "description": "Gerade ausgelöste Alerts aus Prometheus. Die Benachrichtigungen stehen unter alerts.bikini-bottom.test.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "ALERTS{alertstate=\"firing\"}",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "custom": {
+          "align": "auto",
+          "cellOptions": {
+           "type": "auto"
+          }
+         },
+         "noValue": "keine aktiven Alerts",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "mappings": []
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Stufe"
+          },
+          "properties": [
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-background"
+            }
+           },
+           {
+            "id": "mappings",
+            "value": [
+             {
+              "type": "value",
+              "options": {
+               "critical": {
+                "color": "red",
+                "index": 0
+               },
+               "warning": {
+                "color": "orange",
+                "index": 1
+               }
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true,
+           "Value": true,
+           "__name__": true,
+           "alertstate": true,
+           "projekt": true,
+           "instance": true,
+           "job": true,
+           "uid": true,
+           "quelle": true
+          },
+          "renameByName": {
+           "alertname": "Alert",
+           "severity": "Stufe",
+           "namespace": "Namespace",
+           "pod": "Pod",
+           "container": "Container",
+           "deployment": "Deployment",
+           "service": "Dienst (Traefik)",
+           "dienst": "Dienst",
+           "route": "Route"
+          },
+          "indexByName": {
+           "alertname": 0,
+           "severity": 1,
+           "dienst": 2,
+           "namespace": 3,
+           "pod": 4
+          }
+         }
+        }
+       ],
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+         "show": false
+        }
+       },
+       "id": 19,
+       "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 9
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Pod-Neustarts (je 10 Minuten)",
+       "description": "Neustarts von Containern. Im Normalbetrieb bleibt die Fläche leer.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"bbn|bbn-monitoring\"}[10m])) > 0",
+         "editorMode": "code",
+         "legendFormat": "{{namespace}}/{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "bars",
+          "lineWidth": 1,
+          "fillOpacity": 60,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 20,
+       "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 6,
+        "h": 9
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "table",
+       "title": "Neustarts gesamt je Pod",
+       "description": "Zähler seit Anlage des Pods.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sort_desc(sum by (namespace, pod) (kube_pod_container_status_restarts_total{namespace=~\"bbn|bbn-monitoring\"}))",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "custom": {
+          "align": "auto",
+          "cellOptions": {
+           "type": "auto"
+          }
+         },
+         "noValue": "keine Einträge",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "mappings": []
+        },
+        "overrides": []
+       },
+       "transformations": [
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true
+          },
+          "renameByName": {
+           "namespace": "Namespace",
+           "pod": "Pod",
+           "Value": "Neustarts"
+          },
+          "indexByName": {}
+         }
+        }
+       ],
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+         "show": false
+        }
+       },
+       "id": 21,
+       "gridPos": {
+        "x": 18,
+        "y": 31,
+        "w": 6,
+        "h": 9
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "table",
+       "title": "Messziele von Prometheus",
+       "description": "Anzahl der erreichbaren Ziele je Job. 0 bedeutet, dass ein Job gar nicht abgefragt werden kann.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sort(sum by (job) (up)) ",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "custom": {
+          "align": "auto",
+          "cellOptions": {
+           "type": "auto"
+          }
+         },
+         "noValue": "keine Einträge",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "mappings": []
+        },
+        "overrides": []
+       },
+       "transformations": [
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true
+          },
+          "renameByName": {
+           "job": "Job",
+           "Value": "erreichbare Ziele"
+          },
+          "indexByName": {}
+         }
+        }
+       ],
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+         "show": false
+        }
+       },
+       "id": 22,
+       "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 8,
+        "h": 7
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Datensicherung: Alter der letzten erfolgreichen Sicherung",
+       "description": "Die Sicherung läuft täglich um 3 Uhr. Warnung ab 26 Stunden, kritisch ab 50 Stunden.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "time() - kube_cronjob_status_last_successful_time{namespace=\"bbn\",cronjob=\"db-backup\"}",
+         "editorMode": "code",
+         "legendFormat": "db-backup",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 93600
+           },
+           {
+            "color": "red",
+            "value": 180000
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 23,
+       "gridPos": {
+        "x": 8,
+        "y": 40,
+        "w": 8,
+        "h": 7
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Ausgelöste Alerts im Zeitverlauf",
+       "description": "Welche Alerts wann aktiv waren.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "count by (alertname, severity) (ALERTS{alertstate=\"firing\"})",
+         "editorMode": "code",
+         "legendFormat": "{{alertname}} ({{severity}})",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "bars",
+          "lineWidth": 1,
+          "fillOpacity": 60,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 24,
+       "gridPos": {
+        "x": 16,
+        "y": 40,
+        "w": 8,
+        "h": 7
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      }
+     ]
+    }
+  bbn-api.json: |
+    {
+     "uid": "bbn-api",
+     "title": "BBN API",
+     "description": "Latenz je Route, Wochenrückblick, Render-Plätze, Warteschlange, Autoscaler und Uploads.",
+     "tags": [
+      "bbn",
+      "api"
+     ],
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": false,
+     "graphTooltip": 1,
+     "timezone": "browser",
+     "refresh": "15s",
+     "time": {
+      "from": "now-1h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "5s",
+       "15s",
+       "30s",
+       "1m",
+       "5m"
+      ]
+     },
+     "annotations": {
+      "list": [
+       {
+        "builtIn": 1,
+        "type": "dashboard",
+        "name": "Annotations & Alerts",
+        "datasource": {
+         "type": "grafana",
+         "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)"
+       }
+      ]
+     },
+     "templating": {
+      "list": [
+       {
+        "name": "route",
+        "label": "Route",
+        "type": "query",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "prometheus"
+        },
+        "query": {
+         "query": "label_values(http_request_duration_seconds_count{job=\"bbn-api\"}, route)",
+         "refId": "PrometheusVariableQueryEditor-VariableQuery",
+         "qryType": 1
+        },
+        "definition": "label_values(http_request_duration_seconds_count{job=\"bbn-api\"}, route)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+         "selected": true,
+         "text": [
+          "All"
+         ],
+         "value": [
+          "$__all"
+         ]
+        },
+        "options": [],
+        "hide": 0
+       }
+      ]
+     },
+     "links": [
+      {
+       "type": "dashboards",
+       "tags": [
+        "bbn"
+       ],
+       "title": "BBN Dashboards",
+       "asDropdown": true,
+       "icon": "external link",
+       "includeVars": false,
+       "keepTime": true,
+       "targetBlank": false
+      }
+     ],
+     "panels": [
+      {
+       "id": 1,
+       "type": "row",
+       "title": "Anfragen und Latenz je Route",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Request-Rate je Route",
+       "description": "Anfragen je Sekunde, gemessen in der API (alle Replicas zusammen).",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (route) (rate(http_request_duration_seconds_count{job=\"bbn-api\",route=~\"$route\"}[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "{{route}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 2,
+       "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Fehlerquote je Route (5xx)",
+       "description": "Anteil der Antworten mit Status 5xx je Route.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (route) (rate(http_request_duration_seconds_count{job=\"bbn-api\",route=~\"$route\",status=~\"5..\"}[$__rate_interval])) / sum by (route) (rate(http_request_duration_seconds_count{job=\"bbn-api\",route=~\"$route\"}[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "{{route}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.01
+           },
+           {
+            "color": "red",
+            "value": 0.05
+           }
+          ]
+         },
+         "min": 0,
+         "max": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 3,
+       "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Latenz p50 je Route",
+       "description": "Median der Antwortzeit.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.50, sum by (le, route) (rate(http_request_duration_seconds_bucket{job=\"bbn-api\",route=~\"$route\"}[$__rate_interval])))",
+         "editorMode": "code",
+         "legendFormat": "{{route}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 4,
+       "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Latenz p95 je Route",
+       "description": "95. Perzentil. Für normale Routen gilt die Warnschwelle 1 s.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket{job=\"bbn-api\",route=~\"$route\"}[$__rate_interval])))",
+         "editorMode": "code",
+         "legendFormat": "{{route}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 1
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 5,
+       "gridPos": {
+        "x": 8,
+        "y": 9,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Latenz p99 je Route",
+       "description": "99. Perzentil der Antwortzeit.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.99, sum by (le, route) (rate(http_request_duration_seconds_bucket{job=\"bbn-api\",route=~\"$route\"}[$__rate_interval])))",
+         "editorMode": "code",
+         "legendFormat": "{{route}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 6,
+       "gridPos": {
+        "x": 16,
+        "y": 9,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "id": 7,
+       "type": "row",
+       "title": "Wochenrückblick (langlaufender Endpunkt)",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Wochenrückblick: Latenz p50, p95, p99",
+       "description": "Normal sind etwa 2 s. Warnung ab p95 über 4 s, kritisch ab 10 s.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.50, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"bbn-api\",route=\"/api/reports/weekly\"}[$__rate_interval])))",
+         "editorMode": "code",
+         "legendFormat": "p50",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"bbn-api\",route=\"/api/reports/weekly\"}[$__rate_interval])))",
+         "editorMode": "code",
+         "legendFormat": "p95",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "C",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"bbn-api\",route=\"/api/reports/weekly\"}[$__rate_interval])))",
+         "editorMode": "code",
+         "legendFormat": "p99",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 4
+           },
+           {
+            "color": "red",
+            "value": 10
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 8,
+       "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Wochenrückblick: Anfragen je Sekunde nach Status",
+       "description": "Durchsatz des langlaufenden Endpunkts.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (status) (rate(http_request_duration_seconds_count{job=\"bbn-api\",route=\"/api/reports/weekly\"}[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "Status {{status}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 9,
+       "gridPos": {
+        "x": 8,
+        "y": 18,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Wochenrückblick: Latenz p95 je Replica",
+       "description": "Zeigt, ob die Last gleichmäßig auf die Replicas verteilt ist.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le, pod) (rate(http_request_duration_seconds_bucket{job=\"bbn-api\",route=\"/api/reports/weekly\"}[$__rate_interval])))",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 10,
+       "gridPos": {
+        "x": 16,
+        "y": 18,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Belegte Render-Plätze",
+       "description": "Je Replica stehen RENDER_SLOTS Plätze bereit (Standard 4). Gestapelt über alle Replicas.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (bbn_render_slots_in_use{job=\"bbn-api\"})",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 11,
+       "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Warteschlange vor den Render-Plätzen",
+       "description": "Anfragen, die auf einen freien Platz warten. Warnung ab 20, kritisch ab 100 (Summe).",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (bbn_render_queue_length{job=\"bbn-api\"})",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(bbn_render_queue_length{job=\"bbn-api\"})",
+         "editorMode": "code",
+         "legendFormat": "gesamt",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 20
+           },
+           {
+            "color": "red",
+            "value": 100
+           }
+          ]
+         },
+         "min": 0,
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 12,
+       "gridPos": {
+        "x": 8,
+        "y": 26,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Wartende Anfragen jetzt",
+       "description": "Summe über alle Replicas.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(bbn_render_queue_length{job=\"bbn-api\"})",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 20
+           },
+           {
+            "color": "red",
+            "value": 100
+           }
+          ]
+         },
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 13,
+       "gridPos": {
+        "x": 16,
+        "y": 26,
+        "w": 4,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Belegte Plätze jetzt",
+       "description": "Summe über alle Replicas.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(bbn_render_slots_in_use{job=\"bbn-api\"})",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "blue",
+            "value": null
+           }
+          ]
+         },
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 14,
+       "gridPos": {
+        "x": 20,
+        "y": 26,
+        "w": 4,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "id": 15,
+       "type": "row",
+       "title": "Replicas und Autoscaler",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Replicas und HPA im Zeitverlauf",
+       "description": "Der HPA skaliert zwischen 2 und 6 Replicas.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"bbn\",horizontalpodautoscaler=\"api\"}",
+         "editorMode": "code",
+         "legendFormat": "aktuell",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"bbn\",horizontalpodautoscaler=\"api\"}",
+         "editorMode": "code",
+         "legendFormat": "gewünscht (HPA)",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "C",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_deployment_status_replicas_available{namespace=\"bbn\",deployment=\"api\"}",
+         "editorMode": "code",
+         "legendFormat": "verfügbar",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "D",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_horizontalpodautoscaler_spec_min_replicas{namespace=\"bbn\",horizontalpodautoscaler=\"api\"}",
+         "editorMode": "code",
+         "legendFormat": "Minimum",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "E",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"bbn\",horizontalpodautoscaler=\"api\"}",
+         "editorMode": "code",
+         "legendFormat": "Maximum",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "max": 7,
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 16,
+       "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "CPU-Auslastung der API relativ zum Request (Ziel des HPA)",
+       "description": "Der HPA fügt Replicas hinzu, sobald der Durchschnitt über 60 % des CPU-Requests liegt.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"bbn\",pod=~\"api-.+\",container!=\"\",container!=\"POD\"}[$__rate_interval])) / sum(kube_pod_container_resource_requests{namespace=\"bbn\",pod=~\"api-.+\",resource=\"cpu\"})",
+         "editorMode": "code",
+         "legendFormat": "Durchschnitt aller Replicas",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"bbn\",pod=~\"api-.+\",container!=\"\",container!=\"POD\"}[$__rate_interval])) / sum by (pod) (kube_pod_container_resource_requests{namespace=\"bbn\",pod=~\"api-.+\",resource=\"cpu\"})",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.6
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 17,
+       "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "id": 18,
+       "type": "row",
+       "title": "Uploads und Zustand der Replicas",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Upload-Durchsatz",
+       "description": "Empfangene Bytes je Sekunde am Endpunkt /api/media.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(bbn_upload_bytes_total{job=\"bbn-api\"}[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "gesamt",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (rate(bbn_upload_bytes_total{job=\"bbn-api\"}[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 19,
+       "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Laufende Uploads",
+       "description": "Gleichzeitig laufende Uploads je Replica.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (bbn_uploads_in_progress{job=\"bbn-api\"})",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 20,
+       "gridPos": {
+        "x": 8,
+        "y": 44,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Hochgeladen im Zeitraum",
+       "description": "Summe der Upload-Bytes im gewählten Zeitraum.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(increase(bbn_upload_bytes_total{job=\"bbn-api\"}[$__range]))",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "blue",
+            "value": null
+           }
+          ]
+         },
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "0 B"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 21,
+       "gridPos": {
+        "x": 16,
+        "y": 44,
+        "w": 8,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Replicas mit Datenbankverbindung",
+       "description": "Anzahl der Replicas, deren letzte Bereitschaftsprüfung die Datenbank erreicht hat.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(bbn_db_up{job=\"bbn-api\"})",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "green",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 22,
+       "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 8,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Verzögerung der Event-Loop (p99)",
+       "description": "Hohe Werte bedeuten, dass der Node.js-Prozess mit CPU-Arbeit blockiert ist.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "nodejs_eventloop_lag_p99_seconds{job=\"bbn-api\"}",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 23,
+       "gridPos": {
+        "x": 8,
+        "y": 52,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Speicher des Node.js-Prozesses",
+       "description": "Belegter Arbeitsspeicher je Replica (Limit 384 MiB).",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "process_resident_memory_bytes{job=\"bbn-api\"}",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 322122547
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 24,
+       "gridPos": {
+        "x": 16,
+        "y": 52,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Datenbank aus Sicht der API",
+       "description": "1 bedeutet erreichbar, 0 bedeutet nicht erreichbar.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "bbn_db_up{job=\"bbn-api\"}",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "max": 1,
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 25,
+       "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      }
+     ]
+    }
+  bbn-ressourcen.json: |
+    {
+     "uid": "bbn-ressourcen",
+     "title": "BBN Ressourcen",
+     "description": "CPU und Speicher je Pod im Verhältnis zu den Limits, dazu Verbindungen und Größe der Datenbank.",
+     "tags": [
+      "bbn",
+      "ressourcen"
+     ],
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": false,
+     "graphTooltip": 1,
+     "timezone": "browser",
+     "refresh": "15s",
+     "time": {
+      "from": "now-1h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "5s",
+       "15s",
+       "30s",
+       "1m",
+       "5m"
+      ]
+     },
+     "annotations": {
+      "list": [
+       {
+        "builtIn": 1,
+        "type": "dashboard",
+        "name": "Annotations & Alerts",
+        "datasource": {
+         "type": "grafana",
+         "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)"
+       }
+      ]
+     },
+     "templating": {
+      "list": [
+       {
+        "name": "namespace",
+        "label": "Namespace",
+        "type": "custom",
+        "query": "bbn,bbn-monitoring",
+        "multi": true,
+        "includeAll": true,
+        "allValue": "bbn|bbn-monitoring",
+        "hide": 0,
+        "current": {
+         "selected": true,
+         "text": [
+          "All"
+         ],
+         "value": [
+          "$__all"
+         ]
+        },
+        "options": [
+         {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+         },
+         {
+          "selected": false,
+          "text": "bbn",
+          "value": "bbn"
+         },
+         {
+          "selected": false,
+          "text": "bbn-monitoring",
+          "value": "bbn-monitoring"
+         }
+        ]
+       }
+      ]
+     },
+     "links": [
+      {
+       "type": "dashboards",
+       "tags": [
+        "bbn"
+       ],
+       "title": "BBN Dashboards",
+       "asDropdown": true,
+       "icon": "external link",
+       "includeVars": false,
+       "keepTime": true,
+       "targetBlank": false
+      }
+     ],
+     "panels": [
+      {
+       "id": 1,
+       "type": "row",
+       "title": "CPU je Pod",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "CPU relativ zum Limit",
+       "description": "Verbrauch geteilt durch das CPU-Limit des Pods. Warnung ab 75 %, kritisch ab 90 %.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}[$__rate_interval])) / sum by (pod) (container_spec_cpu_quota{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"} / container_spec_cpu_period{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"})",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.75
+           },
+           {
+            "color": "red",
+            "value": 0.9
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 2,
+       "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 16,
+        "h": 9
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "bargauge",
+       "title": "CPU relativ zum Limit (jetzt)",
+       "description": "Aktueller Stand je Pod.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sort_desc(sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}[2m])) / sum by (pod) (container_spec_cpu_quota{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"} / container_spec_cpu_period{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}))",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "min": 0,
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.75
+           },
+           {
+            "color": "red",
+            "value": 0.9
+           }
+          ]
+         },
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten",
+         "max": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "minVizHeight": 10,
+        "minVizWidth": 0
+       },
+       "id": 3,
+       "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 8,
+        "h": 9
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "CPU-Verbrauch in Kernen",
+       "description": "Absoluter Verbrauch je Pod in CPU-Kernen.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "decimals": 3
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 4,
+       "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "CPU-Drosselung",
+       "description": "Anteil der Zeitscheiben, in denen der Kernel den Container wegen des Limits gebremst hat.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}[$__rate_interval])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "max": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 5,
+       "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "id": 6,
+       "type": "row",
+       "title": "Speicher je Pod",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Speicher relativ zum Limit",
+       "description": "Belegter Arbeitsspeicher geteilt durch das Limit. Warnung ab 80 %, kritisch ab 92 %. Bei 100 % folgt ein OOM-Kill.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}) / sum by (pod) (container_spec_memory_limit_bytes{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"} > 0)",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.8
+           },
+           {
+            "color": "red",
+            "value": 0.92
+           }
+          ]
+         },
+         "min": 0,
+         "max": 1.05
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 7,
+       "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 16,
+        "h": 9
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "bargauge",
+       "title": "Speicher relativ zum Limit (jetzt)",
+       "description": "Aktueller Stand je Pod.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sort_desc(sum by (pod) (container_memory_working_set_bytes{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}) / sum by (pod) (container_spec_memory_limit_bytes{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"} > 0))",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "min": 0,
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.8
+           },
+           {
+            "color": "red",
+            "value": 0.92
+           }
+          ]
+         },
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten",
+         "max": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "minVizHeight": 10,
+        "minVizWidth": 0
+       },
+       "id": 8,
+       "gridPos": {
+        "x": 16,
+        "y": 19,
+        "w": 8,
+        "h": 9
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Speicherverbrauch",
+       "description": "Absoluter Verbrauch je Pod (working set).",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=~\"$namespace\",container!=\"\",container!=\"POD\"})",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 9,
+       "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "table",
+       "title": "Requests und Limits je Container",
+       "description": "Konfigurierte Limits aus kube-state-metrics (cpu in Kernen, memory in Bytes).",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (namespace, pod, container, resource) (kube_pod_container_resource_limits{namespace=~\"$namespace\"})",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "custom": {
+          "align": "auto",
+          "cellOptions": {
+           "type": "auto"
+          }
+         },
+         "noValue": "keine Einträge",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "mappings": []
+        },
+        "overrides": []
+       },
+       "transformations": [
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true
+          },
+          "renameByName": {
+           "namespace": "Namespace",
+           "pod": "Pod",
+           "container": "Container",
+           "resource": "Ressource",
+           "Value": "Limit"
+          },
+          "indexByName": {}
+         }
+        }
+       ],
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+         "show": false
+        }
+       },
+       "id": 10,
+       "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "id": 11,
+       "type": "row",
+       "title": "Datenbank",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "gauge",
+       "title": "Verbindungen relativ zum Maximum",
+       "description": "Belegte Verbindungen geteilt durch max_connections. Warnung ab 70 %, kritisch ab 90 %.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(pg_stat_activity_count{job=\"db-exporter\"}) / max(pg_settings_max_connections{job=\"db-exporter\"})",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "min": 0,
+         "max": 1,
+         "noValue": "keine Daten",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.7
+           },
+           {
+            "color": "red",
+            "value": 0.9
+           }
+          ]
+         },
+         "color": {
+          "mode": "thresholds"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+       },
+       "id": 12,
+       "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 6,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "DB-Verbindungen nach Zustand",
+       "description": "Verbindungen zu PostgreSQL nach Zustand (active, idle und weitere).",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (state) (pg_stat_activity_count{job=\"db-exporter\"})",
+         "editorMode": "code",
+         "legendFormat": "{{state}}",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "max(pg_settings_max_connections{job=\"db-exporter\"})",
+         "editorMode": "code",
+         "legendFormat": "Maximum",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "decimals": 0
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Maximum"
+          },
+          "properties": [
+           {
+            "id": "custom.fillOpacity",
+            "value": 0
+           },
+           {
+            "id": "custom.lineStyle",
+            "value": {
+             "fill": "dash",
+             "dash": [
+              8,
+              8
+             ]
+            }
+           },
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "red"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 13,
+       "gridPos": {
+        "x": 6,
+        "y": 37,
+        "w": 10,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Datenbank erreichbar",
+       "description": "pg_up des Exporters.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "min(pg_up{job=\"db-exporter\"})",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "green",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "AUSFALL",
+             "color": "red",
+             "index": 0
+            },
+            "1": {
+             "text": "erreichbar",
+             "color": "green",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 14,
+       "gridPos": {
+        "x": 16,
+        "y": 37,
+        "w": 8,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Größe aller Datenbanken",
+       "description": "Summe aller Datenbanken auf dem Volume db-data (2 GiB).",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(pg_database_size_bytes{job=\"db-exporter\"})",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 1503238554
+           },
+           {
+            "color": "red",
+            "value": 1932735283
+           }
+          ]
+         },
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 15,
+       "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 8,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "DB-Größe je Datenbank",
+       "description": "Größe je Datenbank. Die Anwendung nutzt die Datenbank bbn.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "pg_database_size_bytes{job=\"db-exporter\"}",
+         "editorMode": "code",
+         "legendFormat": "{{datname}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 16,
+       "gridPos": {
+        "x": 8,
+        "y": 45,
+        "w": 8,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "gauge",
+       "title": "DB-Größe relativ zum Volume (2 GiB)",
+       "description": "Warnung ab 70 %, kritisch ab 90 % des Volumes.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(pg_database_size_bytes{job=\"db-exporter\"}) / 2147483648",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "min": 0,
+         "max": 1,
+         "noValue": "keine Daten",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.7
+           },
+           {
+            "color": "red",
+            "value": 0.9
+           }
+          ]
+         },
+         "color": {
+          "mode": "thresholds"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+       },
+       "id": 17,
+       "gridPos": {
+        "x": 16,
+        "y": 45,
+        "w": 6,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Angeforderter Speicherplatz der Volumes",
+       "description": "Größe der PersistentVolumeClaims laut Anforderung.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_persistentvolumeclaim_resource_requests_storage_bytes{namespace=~\"$namespace\"}",
+         "editorMode": "code",
+         "legendFormat": "{{namespace}}/{{persistentvolumeclaim}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 18,
+       "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 10,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      }
+     ]
+    }
+  bbn-kompakt.json: |
+    {
+     "uid": "bbn-kompakt",
+     "title": "BBN Kompakt",
+     "description": "Alles Wichtige auf einer Seite: Zustand, Verkehr, Ressourcen, Backend und Datenbank.",
+     "tags": [
+      "bbn",
+      "kompakt"
+     ],
+     "schemaVersion": 39,
+     "editable": false,
+     "graphTooltip": 1,
+     "timezone": "browser",
+     "refresh": "15s",
+     "time": {
+      "from": "now-1h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "5s",
+       "15s",
+       "30s",
+       "1m",
+       "5m"
+      ]
+     },
+     "annotations": {
+      "list": [
+       {
+        "builtIn": 1,
+        "type": "dashboard",
+        "name": "Annotations & Alerts",
+        "datasource": {
+         "type": "grafana",
+         "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)"
+       }
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "links": [
+      {
+       "type": "dashboards",
+       "tags": [
+        "bbn"
+       ],
+       "title": "BBN Dashboards",
+       "asDropdown": true,
+       "icon": "external link",
+       "includeVars": false,
+       "keepTime": true,
+       "targetBlank": false
+      }
+     ],
+     "panels": [
+      {
+       "type": "row",
+       "id": 1,
+       "title": "Lage auf einen Blick",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "stat",
+       "title": "Pods bereit",
+       "description": "Anzahl der bereiten Pods im Namespace bbn (kube-state-metrics).",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "count(kube_pod_status_ready{namespace=\"bbn\",condition=\"true\"} == 1) or vector(0)",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "0"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 2,
+       "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "API-Pods",
+       "description": "Verfügbare Replicas der API. Der Autoscaler hält 2 bis 6.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "max(kube_deployment_status_replicas_available{namespace=\"bbn\",deployment=\"api\"}) or vector(0)",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "green",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "0"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 3,
+       "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Datenbank",
+       "description": "PostgreSQL antwortet dem Exporter (pg_up). Rot auch dann, wenn der Exporter selbst nicht antwortet.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "min(pg_up{job=\"db-exporter\"} and on (job, instance) up{job=\"db-exporter\"} == 1) or min(up{job=\"db-exporter\"}) * 0",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "green",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "AUSFALL",
+             "color": "red",
+             "index": 0
+            },
+            "1": {
+             "text": "verfügbar",
+             "color": "green",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "keine Daten"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 4,
+       "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Anfragen pro Sekunde",
+       "description": "Alle Anfragen an die Dienste der Anwendung, gemessen an Traefik.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(traefik_service_requests_total{service=~\"bbn-.+\"}[$__rate_interval])) or vector(0)",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "0",
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 5,
+       "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Fehlerquote (5xx)",
+       "description": "Anteil der Antworten mit Status 5xx an Traefik. Ab 1 % orange, ab 5 % rot.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "(sum(rate(traefik_service_requests_total{service=~\"bbn-.+\",code=~\"5..\"}[$__rate_interval])) or vector(0)) / clamp_min(sum(rate(traefik_service_requests_total{service=~\"bbn-.+\"}[$__rate_interval])), 1e-9) or vector(0)",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.01
+           },
+           {
+            "color": "red",
+            "value": 0.05
+           }
+          ]
+         },
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "0",
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 6,
+       "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "stat",
+       "title": "Aktive Alerts",
+       "description": "Anzahl der gerade ausgelösten Alerts.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [],
+         "color": {
+          "mode": "thresholds"
+         },
+         "noValue": "0"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "auto",
+        "orientation": "auto"
+       },
+       "id": 7,
+       "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "row",
+       "id": 8,
+       "title": "Verkehr und Antwortzeiten",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "Antworten nach Statuscode",
+       "description": "Verteilung der Statuscodes über alle Dienste.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (code) (rate(traefik_service_requests_total{service=~\"bbn-.+\"}[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "{{code}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 9,
+       "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Antwortzeit am Ingress (p50, p95, p99)",
+       "description": "Antwortzeiten aller Anfragen an die Anwendung, gemessen an Traefik.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.5, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service=~\"bbn-.+\"}[$__rate_interval])))",
+         "editorMode": "code",
+         "legendFormat": "p50",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service=~\"bbn-.+\"}[$__rate_interval])))",
+         "editorMode": "code",
+         "legendFormat": "p95",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "C",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.99, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service=~\"bbn-.+\"}[$__rate_interval])))",
+         "editorMode": "code",
+         "legendFormat": "p99",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 1
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 10,
+       "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "row",
+       "id": 11,
+       "title": "Ressourcen je Pod",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "CPU je Pod (Kerne)",
+       "description": "Absoluter Verbrauch je Pod in CPU-Kernen.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"bbn\",container!=\"\",container!=\"POD\"}[$__rate_interval]))",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "decimals": 3
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 12,
+       "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "Speicher je Pod",
+       "description": "Absoluter Verbrauch je Pod (working set).",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"bbn\",container!=\"\",container!=\"POD\"})",
+         "editorMode": "code",
+         "legendFormat": "{{pod}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 13,
+       "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 12,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "row",
+       "id": 14,
+       "title": "Backend und Datenbank",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "type": "timeseries",
+       "title": "API-Latenz p95 je Route",
+       "description": "95. Perzentil. Für normale Routen gilt die Warnschwelle 1 s.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket{job=\"bbn-api\",route!=\"\"}[$__rate_interval])))",
+         "editorMode": "code",
+         "legendFormat": "{{route}}",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "dashed"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 1
+           }
+          ]
+         },
+         "min": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 15,
+       "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 10,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "timeseries",
+       "title": "API-Pods und Autoscaler",
+       "description": "Der HPA skaliert zwischen 2 und 6 Replicas.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"bbn\",horizontalpodautoscaler=\"api\"}",
+         "editorMode": "code",
+         "legendFormat": "aktuell",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"bbn\",horizontalpodautoscaler=\"api\"}",
+         "editorMode": "code",
+         "legendFormat": "gewünscht (HPA)",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "C",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_deployment_status_replicas_available{namespace=\"bbn\",deployment=\"api\"}",
+         "editorMode": "code",
+         "legendFormat": "verfügbar",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "D",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_horizontalpodautoscaler_spec_min_replicas{namespace=\"bbn\",horizontalpodautoscaler=\"api\"}",
+         "editorMode": "code",
+         "legendFormat": "Minimum",
+         "range": true,
+         "instant": false
+        },
+        {
+         "refId": "E",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"bbn\",horizontalpodautoscaler=\"api\"}",
+         "editorMode": "code",
+         "legendFormat": "Maximum",
+         "range": true,
+         "instant": false
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 0,
+          "showPoints": "never",
+          "spanNulls": false,
+          "lineInterpolation": "linear",
+          "stacking": {
+           "mode": "none",
+           "group": "A"
+          },
+          "thresholdsStyle": {
+           "mode": "off"
+          },
+          "axisPlacement": "auto",
+          "gradientMode": "none"
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "min": 0,
+         "max": 7,
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "id": 16,
+       "gridPos": {
+        "x": 10,
+        "y": 24,
+        "w": 9,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      },
+      {
+       "type": "gauge",
+       "title": "DB-Verbindungen",
+       "description": "Belegte Verbindungen geteilt durch max_connections. Warnung ab 70 %, kritisch ab 90 %.",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(pg_stat_activity_count{job=\"db-exporter\"}) / max(pg_settings_max_connections{job=\"db-exporter\"})",
+         "editorMode": "code",
+         "legendFormat": "__auto",
+         "range": false,
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "min": 0,
+         "max": 1,
+         "noValue": "keine Daten",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.7
+           },
+           {
+            "color": "red",
+            "value": 0.9
+           }
+          ]
+         },
+         "color": {
+          "mode": "thresholds"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+       },
+       "id": 17,
+       "gridPos": {
+        "x": 19,
+        "y": 24,
+        "w": 5,
+        "h": 8
+       },
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       }
+      }
+     ]
+    }

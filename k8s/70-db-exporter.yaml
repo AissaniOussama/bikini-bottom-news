@@ -1,0 +1,130 @@
+# Datenbank-Exporter: übersetzt Kennzahlen von PostgreSQL in das Format von
+# Prometheus (Verbindungen, Datenbankgröße, pg_up).
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-exporter-svc
+  namespace: bbn
+  labels:
+    app: db-exporter
+    tier: monitoring
+    part-of: bikini-bottom-news
+spec:
+  type: ClusterIP
+  selector:
+    app: db-exporter
+  ports:
+    - name: metrics
+      port: 9187
+      targetPort: metrics
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db-exporter
+  namespace: bbn
+  labels:
+    app: db-exporter
+    tier: monitoring
+    part-of: bikini-bottom-news
+spec:
+  # Eine Instanz genügt. Fällt sie aus, meldet Prometheus das Ziel als down.
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: db-exporter
+  template:
+    metadata:
+      labels:
+        app: db-exporter
+        tier: monitoring
+        part-of: bikini-bottom-news
+        version: "0.17"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # 65534 ist nobody, so läuft das Image auch von Haus aus.
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Start-Reihenfolge: Der Exporter startet erst, wenn die Datenbank
+        # erreichbar ist. Das vermeidet Fehlermeldungen beim ersten Aufbau.
+        - name: wait-for-db
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z -w 2 db-svc 5432; do
+                echo "Warte auf db-svc:5432"
+                sleep 2
+              done
+              echo "Datenbank erreichbar."
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      containers:
+        - name: exporter
+          image: prometheuscommunity/postgres-exporter:v0.17.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: metrics
+              containerPort: 9187
+          env:
+            # Vollständige Verbindungsadresse mit Passwort, deshalb aus dem Secret.
+            - name: DATA_SOURCE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: DATA_SOURCE_NAME
+          # Readiness ruft die Metriken wirklich ab. Die Seite antwortet auch
+          # bei ausgefallener Datenbank (dann mit pg_up 0). Der Exporter bleibt
+          # also bereit und Prometheus kann den Ausfall melden.
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # Liveness prüft nur, ob der Prozess den Port noch hält.
+          livenessProbe:
+            tcpSocket:
+              port: metrics
+            periodSeconds: 15
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault

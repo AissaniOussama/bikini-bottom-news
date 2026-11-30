@@ -1,0 +1,8 @@
+# Nur die Dateien der Webseite und die Nginx-Konfiguration gehören in den Build-Kontext
+dev/
+Dockerfile
+.dockerignore
+.DS_Store
+*.md
+*.log
+node_modules/

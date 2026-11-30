@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bikini Bottom News</title>
+  <meta name="description" content="Bikini Bottom News, die unabhängige Tageszeitung vom Meeresgrund.">
+  <meta name="theme-color" content="#15212b">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=__APP_VERSION__">
+  <script src="app.js?v=__APP_VERSION__" defer></script>
+</head>
+<body>
+  <a class="sprungmarke" href="#inhalt">Zum Inhalt springen</a>
+
+  <div class="meer" aria-hidden="true">
+    <span class="blase"></span><span class="blase"></span><span class="blase"></span>
+    <span class="blase"></span><span class="blase"></span><span class="blase"></span>
+    <span class="blase"></span><span class="blase"></span><span class="blase"></span>
+  </div>
+
+  <div id="banner" class="banner" role="alert" aria-live="assertive" hidden>
+    <span class="banner__zeichen" aria-hidden="true">!</span>
+    <p id="banner-text" class="banner__text"></p>
+  </div>
+
+  <div class="blatt">
+    <header class="kopf">
+      <div class="kopf__zeile">
+        <span id="kopf-datum" class="kopf__datum">Tagesausgabe</span>
+        <span class="kopf__mitte">Unabhängige Tageszeitung vom Meeresgrund</span>
+        <span>Preis: 2 Muscheln</span>
+      </div>
+      <a class="kopf__titel" href="#/">
+        <img class="kopf__signet" src="assets/signet.svg" alt="" width="53" height="60">
+        <span>Bikini Bottom News</span>
+      </a>
+      <p class="kopf__motto">Gegründet 1999 · Gedruckt auf Seegras · Gelesen bis in die Tiefsee</p>
+
+      <nav class="navigation" aria-label="Hauptnavigation">
+        <ul class="navigation__liste">
+          <li><a href="#/" data-nav="liste">Startseite</a></li>
+          <li><a href="#/suche" data-nav="suche">Archivsuche</a></li>
+          <li><a href="#/leserbriefe" data-nav="leserbriefe">Leserbriefe</a></li>
+          <li><a href="#/leserfoto" data-nav="leserfoto">Leserfoto</a></li>
+          <li><a href="#/redaktion" data-nav="redaktion">Redaktion</a></li>
+        </ul>
+        <form id="kopf-suche" class="kopfsuche" role="search" autocomplete="off">
+          <label class="unsichtbar" for="kopf-suche-feld">Archiv durchsuchen</label>
+          <input id="kopf-suche-feld" name="q" type="search" placeholder="Archiv durchsuchen" maxlength="100">
+          <button type="submit" class="knopf knopf--klein">Suchen</button>
+        </form>
+      </nav>
+
+      <p class="ticker" aria-label="Kurz notiert">
+        <span class="ticker__marke">Heute</span>
+        <span>Wassertemperatur <span class="ticker__wert">18 °C</span></span>
+        <span>Strömung <span class="ticker__wert">mäßig aus Nordwest</span></span>
+        <span>Quallenflug <span class="ticker__wert">hoch</span></span>
+        <span>Krabbenburger <span class="ticker__wert">2,99 $</span></span>
+      </p>
+    </header>
+
+    <noscript>
+      <p class="meldung meldung--fehler">Diese Zeitung benötigt JavaScript, um Artikel aus dem Archiv zu laden.</p>
+    </noscript>
+
+    <main id="inhalt" tabindex="-1">
+
+      <!-- Startseite und Ressortansicht -->
+      <section id="ansicht-liste" class="ansicht" hidden>
+        <nav id="ressorts" class="ressorts" aria-label="Ressorts"></nav>
+        <h1 id="liste-titel" class="ansicht__titel">Aktuelle Meldungen</h1>
+        <p id="liste-info" class="ansicht__info"></p>
+        <div id="liste-meldung"></div>
+        <div id="artikel-liste" class="artikelraster"></div>
+        <div class="mehr">
+          <button id="mehr-laden" type="button" class="knopf" hidden>Weitere Meldungen laden</button>
+        </div>
+      </section>
+
+      <!-- Einzelner Artikel -->
+      <section id="ansicht-artikel" class="ansicht" hidden>
+        <p><a class="zurueck" href="#/">Zurück zur Übersicht</a></p>
+        <div id="artikel-meldung"></div>
+        <article id="artikel" class="artikel"></article>
+      </section>
+
+      <!-- Suche -->
+      <section id="ansicht-suche" class="ansicht" hidden>
+        <h1 class="ansicht__titel">Archivsuche</h1>
+        <form id="suche-formular" class="suchformular" role="search" autocomplete="off">
+          <label for="suche-feld">Suchbegriff</label>
+          <div class="suchformular__zeile">
+            <input id="suche-feld" name="q" type="search" maxlength="100" required placeholder="zum Beispiel Quallen, Bootsfahrschule, Krabbenburger">
+            <button type="submit" class="knopf">Suchen</button>
+          </div>
+        </form>
+        <p id="suche-info" class="ansicht__info"></p>
+        <div id="suche-meldung"></div>
+        <ol id="suche-ergebnisse" class="trefferliste"></ol>
+      </section>
+
+      <!-- Leserbriefe -->
+      <section id="ansicht-leserbriefe" class="ansicht" hidden>
+        <h1 class="ansicht__titel">Leserbriefe</h1>
+        <div class="zweispaltig">
+          <form id="leserbrief-formular" class="formular" novalidate>
+            <h2>Schreiben Sie uns</h2>
+            <p class="formular__hinweis">Lob, Kritik und Beschwerden über zu laute Klarinetten nimmt die Redaktion gern entgegen.</p>
+            <div class="feld">
+              <label for="lb-name">Name</label>
+              <input id="lb-name" name="name" type="text" required minlength="2" maxlength="80" autocomplete="name">
+            </div>
+            <div class="feld">
+              <label for="lb-betreff">Betreff</label>
+              <input id="lb-betreff" name="betreff" type="text" required minlength="3" maxlength="120">
+            </div>
+            <div class="feld">
+              <label for="lb-text">Ihr Brief</label>
+              <textarea id="lb-text" name="text" rows="7" required minlength="10" maxlength="4000"></textarea>
+              <p class="feld__zaehler"><span id="lb-zaehler">0</span> von 4000 Zeichen</p>
+            </div>
+            <button type="submit" class="knopf">Leserbrief absenden</button>
+            <div id="leserbrief-meldung" class="formular__meldung" aria-live="polite"></div>
+          </form>
+          <div>
+            <h2>Zuletzt eingegangen</h2>
+            <div id="leserbriefe-meldung"></div>
+            <ul id="leserbriefe-liste" class="briefliste"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Leserfoto -->
+      <section id="ansicht-leserfoto" class="ansicht" hidden>
+        <h1 class="ansicht__titel">Leserfoto einsenden</h1>
+        <form id="foto-formular" class="formular formular--schmal" novalidate>
+          <p class="formular__hinweis">Sie haben eine besonders prächtige Qualle fotografiert? Senden Sie uns Ihr Bild. Erlaubt sind Dateien bis 8 MB.</p>
+          <div class="feld">
+            <label for="foto-datei">Datei auswählen</label>
+            <input id="foto-datei" name="datei" type="file" accept="image/*" required>
+            <p id="foto-auswahl" class="feld__zaehler">Noch keine Datei gewählt.</p>
+          </div>
+          <button id="foto-senden" type="submit" class="knopf">Foto hochladen</button>
+          <div id="foto-fortschritt" class="fortschritt" hidden>
+            <progress id="foto-balken" max="100" value="0"></progress>
+            <span id="foto-prozent">0 %</span>
+          </div>
+          <div id="foto-meldung" class="formular__meldung" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <!-- Redaktion -->
+      <section id="ansicht-redaktion" class="ansicht" hidden>
+        <h1 class="ansicht__titel">Redaktion</h1>
+        <p class="ansicht__info">Dieser Bereich ist für die Redaktion gedacht. Schreibende Zugriffe verlangen einen API-Schlüssel.</p>
+
+        <div class="formular formular--schmal schluessel">
+          <div class="feld">
+            <label for="api-schluessel">API-Schlüssel</label>
+            <input id="api-schluessel" type="password" autocomplete="off" spellcheck="false" maxlength="200">
+            <p class="feld__zaehler">Der Schlüssel bleibt nur in diesem Browserfenster und wird nicht gespeichert.</p>
+          </div>
+        </div>
+
+        <div class="zweispaltig">
+          <form id="artikel-formular" class="formular" novalidate>
+            <h2>Artikel anlegen</h2>
+            <div class="feld">
+              <label for="ar-titel">Überschrift</label>
+              <input id="ar-titel" name="title" type="text" required minlength="3" maxlength="200">
+            </div>
+            <div class="feld">
+              <label for="ar-ressort">Ressort</label>
+              <select id="ar-ressort" name="ressort" required></select>
+            </div>
+            <div class="feld">
+              <label for="ar-autor">Autorin oder Autor</label>
+              <input id="ar-autor" name="author" type="text" required minlength="2" maxlength="80">
+            </div>
+            <div class="feld">
+              <label for="ar-teaser">Vorspann</label>
+              <textarea id="ar-teaser" name="teaser" rows="3" required minlength="10" maxlength="500"></textarea>
+            </div>
+            <div class="feld">
+              <label for="ar-text">Artikeltext</label>
+              <textarea id="ar-text" name="body" rows="9" required minlength="20" maxlength="20000"></textarea>
+            </div>
+            <button type="submit" class="knopf">Artikel veröffentlichen</button>
+            <div id="artikel-formular-meldung" class="formular__meldung" aria-live="polite"></div>
+          </form>
+
+          <form id="bericht-formular" class="formular" novalidate>
+            <h2>Wochenrückblick erzeugen</h2>
+            <p class="formular__hinweis">Der Wochenrückblick fasst die Artikel der letzten sieben Tage je Ressort zusammen. Die Erzeugung dauert einige Sekunden. Mehrere gleichzeitige Aufträge zeigen, wie sich die Arbeit auf die Pods verteilt.</p>
+            <div class="feld feld--kurz">
+              <label for="bericht-anzahl">Gleichzeitige Aufträge</label>
+              <input id="bericht-anzahl" name="anzahl" type="number" min="1" max="10" value="1" required>
+            </div>
+            <button id="bericht-start" type="submit" class="knopf">Wochenrückblick erzeugen</button>
+            <p id="bericht-uhr" class="stoppuhr" aria-live="off" hidden></p>
+            <div id="bericht-meldung" class="formular__meldung" aria-live="polite"></div>
+            <div id="bericht-ergebnis"></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Unbekannte Adresse -->
+      <section id="ansicht-unbekannt" class="ansicht" hidden>
+        <h1 class="ansicht__titel">Seite nicht gefunden</h1>
+        <p>Diese Seite ist wohl mit der Strömung abgetrieben. <a href="#/">Zur Startseite</a></p>
+      </section>
+    </main>
+
+    <footer class="fuss">
+      <div class="fuss__status" aria-label="Systemstatus">
+        <h2 class="fuss__titel">Systemstatus</h2>
+        <dl class="status">
+          <div class="status__eintrag">
+            <dt>Redaktion</dt>
+            <dd><span id="status-backend" class="lampe lampe--grau">wird geprüft</span></dd>
+          </div>
+          <div class="status__eintrag">
+            <dt>Datenbank</dt>
+            <dd><span id="status-db" class="lampe lampe--grau">wird geprüft</span></dd>
+          </div>
+          <div class="status__eintrag">
+            <dt>Version</dt>
+            <dd id="status-version">unbekannt</dd>
+          </div>
+          <div class="status__eintrag">
+            <dt>Pod</dt>
+            <dd id="status-pod">unbekannt</dd>
+          </div>
+          <div class="status__eintrag">
+            <dt>Oberfläche</dt>
+            <dd id="status-frontend">unbekannt</dd>
+          </div>
+          <div class="status__eintrag">
+            <dt>Letzte Prüfung</dt>
+            <dd id="status-zeit">noch keine</dd>
+          </div>
+        </dl>
+      </div>
+      <p class="fuss__impressum">Bikini Bottom News · Redaktion am Muschelweg 1 · Bikini Bottom · Gegründet 1999</p>
+      <p class="fuss__klein">Ein Studienprojekt im Fach IT-Infrastrukturen. Die Meldungen erzählen Folgen der Serie SpongeBob Schwammkopf frei im Nachrichtenstil nach. Schrift: Spongeboy von Tony Ostyn (Freeware).</p>
+    </footer>
+  </div>
+
+  <div class="meeresgrund" aria-hidden="true"></div>
+</body>
+</html>

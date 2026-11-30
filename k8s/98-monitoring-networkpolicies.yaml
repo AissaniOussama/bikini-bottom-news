@@ -1,0 +1,153 @@
+# NetworkPolicies für den Namespace bbn-monitoring.
+# Grundregel: jeder eingehende Verkehr ist verboten, erlaubt wird nur,
+# was die Überwachung wirklich braucht. Ausgehender Verkehr bleibt frei,
+# denn Prometheus muss API-Server, Traefik und die Anwendung abfragen.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: bbn-monitoring
+  labels:
+    app: networkpolicy
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+# Traefik darf Grafana erreichen (Dashboards von außen).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-to-grafana
+  namespace: bbn-monitoring
+  labels:
+    app: networkpolicy
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  podSelector:
+    matchLabels:
+      app: grafana
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 3000
+---
+# Traefik (Ansicht von außen) und der Alertmanager (Webhook) dürfen zur alert-inbox.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-to-alert-inbox
+  namespace: bbn-monitoring
+  labels:
+    app: networkpolicy
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  podSelector:
+    matchLabels:
+      app: alert-inbox
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - podSelector:
+            matchLabels:
+              app: alertmanager
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# Grafana fragt Prometheus ab. Prometheus darf sich auch selbst erreichen.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-prometheus
+  namespace: bbn-monitoring
+  labels:
+    app: networkpolicy
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  podSelector:
+    matchLabels:
+      app: prometheus
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: grafana
+        - podSelector:
+            matchLabels:
+              app: prometheus
+      ports:
+        - protocol: TCP
+          port: 9090
+---
+# Prometheus liefert Alerts ab und liest Metriken, Grafana zeigt den Alert-Zustand.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-alertmanager
+  namespace: bbn-monitoring
+  labels:
+    app: networkpolicy
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  podSelector:
+    matchLabels:
+      app: alertmanager
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: prometheus
+        - podSelector:
+            matchLabels:
+              app: grafana
+      ports:
+        - protocol: TCP
+          port: 9093
+---
+# Nur Prometheus liest kube-state-metrics (Metriken 8080, Telemetrie 8081).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-prometheus-to-kube-state-metrics
+  namespace: bbn-monitoring
+  labels:
+    app: networkpolicy
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  podSelector:
+    matchLabels:
+      app: kube-state-metrics
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: prometheus
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 8081

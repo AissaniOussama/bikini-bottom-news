@@ -1,0 +1,345 @@
+# WAF: Nginx mit ModSecurity und OWASP Core Rule Set vor der API.
+# Das Image wird über Umgebungsvariablen eingestellt. Zusätzlich ersetzt die
+# ConfigMap waf-config die Server-Vorlage des Images durch eine eigene.
+#
+# UNSICHER, am Cluster prüfen (Integrator):
+#  1. Image-Tag: muss ein fester, vorhandener Tag sein.
+#  2. Pfad der Vorlage (/etc/nginx/templates/conf.d/default.conf.template) und
+#     die Namen der Umgebungsvariablen stammen aus der Doku des Images.
+#     Kontrolle: kubectl -n bbn exec deploy/waf -- nginx -T
+#  3. Prüfen, dass der 5-MB-Upload über /api/media durchgeht und ein Test
+#     wie /api/search?q=<script>alert(1)</script> 403 liefert.
+#  4. readOnlyRootFilesystem ist hier false, Begründung am Container.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: waf-config
+  namespace: bbn
+  labels:
+    app: waf
+    tier: security
+    part-of: bikini-bottom-news
+data:
+  # Das Image ersetzt beim Start ${NAME} nur für gesetzte Umgebungsvariablen.
+  # Nginx-Variablen wie $host oder $remote_addr bleiben deshalb unverändert.
+  # ModSecurity selbst wird vom Image auf http-Ebene eingeschaltet
+  # (conf.d/modsecurity.conf) und gilt damit für diesen Server.
+  default.conf.template: |
+    # Server-Vorlage der WAF für Bikini Bottom News.
+
+    # Feste Service-Namen. Nginx löst sie beim Start einmal auf. Das genügt,
+    # weil die ClusterIP eines Service gleich bleibt, auch wenn Pods wechseln.
+    #
+    # Bewusst OHNE keepalive: Der Service verteilt je TCP-Verbindung auf einen
+    # Pod. Mit wiederverwendeten Verbindungen blieben alle Anfragen bei den Pods
+    # hängen, zu denen schon Verbindungen bestanden. Neue Pods des Autoscalers
+    # bekamen dann keine Last (gemessen: 10 parallele Wochenrückblicke landeten
+    # trotz 3 Replicas alle auf einem Pod). Ohne keepalive wird jede Anfrage neu
+    # verteilt. Der zusätzliche Verbindungsaufbau im Cluster kostet unter 1 ms.
+    upstream bbn_api {
+        server api-svc.bbn.svc.cluster.local:3000;
+    }
+
+    # Diagnose-Service: erreicht auch API-Pods, die nicht bereit sind.
+    upstream bbn_api_diag {
+        server api-diag-svc.bbn.svc.cluster.local:3000;
+    }
+
+    server {
+        listen ${PORT};
+        server_name _;
+        server_tokens off;
+
+        # Kopfzeilen für alle Weiterleitungen an die API.
+        proxy_http_version 1.1;
+        # Verbindung zur API nach jeder Anfrage schließen (siehe upstream bbn_api).
+        proxy_set_header Connection "close";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+        proxy_connect_timeout 5s;
+
+        # Fällt die API ganz aus, antwortet die WAF mit lesbarem JSON.
+        # Antworten der API selbst (auch deren eigene 503) bleiben unverändert,
+        # weil proxy_intercept_errors ausgeschaltet bleibt.
+        error_page 502 503 504 = @backend_down;
+        # Von ModSecurity abgelehnte Anfragen bekommen ebenfalls JSON.
+        error_page 403 = @blocked;
+
+        # Health-Location der WAF selbst, für die Readiness-Probe.
+        # Ohne Regelprüfung und ohne Log, sie hängt bewusst nicht an der API.
+        location = /waf-healthz {
+            modsecurity off;
+            access_log off;
+            default_type text/plain;
+            return 200 "ok\n";
+        }
+
+        # Öffentliche Health-URL. Geht an den Diagnose-Service, damit bei einem
+        # Datenbank-Ausfall ein API-Pod selbst antworten kann.
+        location = /api/health {
+            proxy_pass http://bbn_api_diag;
+            proxy_read_timeout 10s;
+            proxy_send_timeout 10s;
+            add_header Cache-Control "no-store" always;
+        }
+
+        # Uploads bis 10 MB als echter Datenstrom.
+        # ModSecurity ist nur für diese eine Adresse ausgeschaltet. Grund: Solange
+        # das Modul aktiv ist, liest es jeden Body vollständig ein (größere Bodys
+        # in eine temporäre Datei), bevor Nginx ihn weiterreicht. Bei 1000
+        # parallelen Uploads zu je 5 MB wären das bis zu 5 GB auf den Platten der
+        # Nodes, und die Anfragen kämen erst nach dem vollständigen Einlesen bei
+        # der API an. Die API interpretiert den Inhalt nie, sie zählt nur Bytes
+        # und bildet eine Prüfsumme. Größe und Methode begrenzt Nginx hier selbst.
+        location = /api/media {
+            modsecurity off;
+            limit_except POST { deny all; }
+            client_max_body_size 10m;
+            # Body nicht zwischenspeichern, sondern sofort an die API durchreichen.
+            proxy_request_buffering off;
+            proxy_pass http://bbn_api;
+            proxy_read_timeout 300s;
+            proxy_send_timeout 300s;
+            client_body_timeout 300s;
+            send_timeout 300s;
+        }
+
+        # Alle übrigen API-Routen mit voller Prüfung und kleinem Body-Limit.
+        # Der Pfad bleibt unverändert (/api/... kommt als /api/... bei der API an).
+        location /api/ {
+            client_max_body_size 256k;
+            proxy_pass http://bbn_api;
+            # Der Wochenrückblick wartet unter Last in einer Warteschlange.
+            proxy_read_timeout 180s;
+            proxy_send_timeout 60s;
+        }
+
+        # Die WAF bedient nur die API, alles andere gibt es hier nicht.
+        location / {
+            default_type application/json;
+            return 404 '{"error":"not_found","message":"Diese Adresse gibt es nicht."}';
+        }
+
+        location @backend_down {
+            modsecurity off;
+            default_type application/json;
+            add_header Cache-Control "no-store" always;
+            add_header Retry-After "5" always;
+            return 503 '{"error":"backend_unavailable","message":"Das Backend ist gerade nicht erreichbar."}';
+        }
+
+        location @blocked {
+            modsecurity off;
+            default_type application/json;
+            return 403 '{"error":"request_blocked","message":"Die Anfrage wurde von der Web Application Firewall abgelehnt."}';
+        }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: waf-svc
+  namespace: bbn
+  labels:
+    app: waf
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  type: ClusterIP
+  selector:
+    app: waf
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: waf
+  namespace: bbn
+  labels:
+    app: waf
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  minReadySeconds: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: waf
+  template:
+    metadata:
+      labels:
+        app: waf
+        tier: security
+        part-of: bikini-bottom-news
+        version: "4.0"
+      annotations:
+        # Die Vorlage aus der ConfigMap wird nur beim Start des Pods gelesen.
+        # Diese Zahl bei jeder Änderung an waf-config erhöhen, dann tauscht
+        # kubectl apply die Pods per Rolling Update aus.
+        bbn/config-version: "2"
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        # uid 101 ist der Benutzer nginx im Image (läuft ohne Root-Rechte).
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: waf
+      # Bewusst KEIN initContainer, der auf die API wartet: Die WAF muss auch
+      # ohne API bereit sein, damit /api/health die Diagnose liefern kann.
+      containers:
+        - name: waf
+          # Über den Digest festgelegt (CRS 4, Nginx 1.30.6), damit alle Nodes
+          # dieselbe Regelversion fahren. Der Tag nginx-alpine allein wandert.
+          image: owasp/modsecurity-crs:nginx-alpine@sha256:b8d5bbf88c643800e31b248993858c335e4907ba0ee473d0c81c5726fb2c1bdc
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            # Wird von der eigenen Vorlage nicht mehr gebraucht, bleibt aber
+            # gesetzt, falls andere Vorlagen des Images darauf zugreifen.
+            - name: BACKEND
+              value: "http://api-svc:3000"
+            - name: SERVER_NAME
+              value: "news.bikini-bottom.test"
+            # Regeln blockieren wirklich (nicht nur protokollieren).
+            - name: MODSEC_RULE_ENGINE
+              value: "On"
+            # Stufe 1: wenige Fehlalarme, deckt die häufigen Angriffe ab.
+            - name: BLOCKING_PARANOIA
+              value: "1"
+            - name: DETECTION_PARANOIA
+              value: "1"
+            # Ab 5 Punkten (ein kritischer Treffer) wird abgelehnt.
+            - name: ANOMALY_INBOUND
+              value: "5"
+            - name: ANOMALY_OUTBOUND
+              value: "4"
+            # Antworten der API nicht durchsuchen, das spart Speicher und Zeit.
+            - name: MODSEC_RESP_BODY_ACCESS
+              value: "Off"
+            # Die API nutzt nur diese Methoden.
+            - name: ALLOWED_METHODS
+              value: "GET HEAD POST OPTIONS"
+            # Standardliste des Regelwerks plus die Typen, die das Upload-Formular
+            # für /api/media sendet. Ohne die Ergänzung lehnt Regel 920420
+            # Bilder und Binärdaten ab. Das Formular erlaubt image/* und schickt
+            # den Typ, den der Browser meldet. Deshalb stehen hier auch die
+            # selteneren Bildformate (zum Beispiel HEIC von Mobiltelefonen).
+            - name: ALLOWED_REQUEST_CONTENT_TYPE
+              value: "|application/x-www-form-urlencoded| |multipart/form-data| |multipart/related| |text/xml| |application/xml| |application/soap+xml| |application/json| |application/octet-stream| |image/jpeg| |image/png| |image/gif| |image/webp| |image/avif| |image/heic| |image/heif| |image/bmp| |image/tiff| |image/svg+xml|"
+            # Kein Audit-Log auf Platte, Treffer stehen im Fehlerlog (stdout).
+            - name: MODSEC_AUDIT_ENGINE
+              value: "Off"
+            # Zwei Worker-Prozesse mit je 4096 Verbindungen reichen für
+            # 1000 parallele Anfragen je Pod (Client und Upstream zählen beide).
+            - name: WORKER_CONNECTIONS
+              value: "4096"
+            # Falls das Image WORKER_CONNECTIONS nicht kennt, bleibt es bei 1024
+            # je Worker. Dann nginx.conf.template in waf-config ergänzen.
+            - name: KEEPALIVE_TIMEOUT
+              value: "60s"
+            - name: LOGLEVEL
+              value: "warn"
+            - name: NGINX_ALWAYS_TLS_REDIRECT
+              value: "off"
+          # Readiness geht per HTTP durch Nginx auf die eigene Health-Location.
+          # Sie hängt nicht an der API, die WAF bleibt also bei einem
+          # API-Ausfall bereit und kann die JSON-Fehlermeldung ausliefern.
+          readinessProbe:
+            httpGet:
+              path: /waf-healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          # Liveness prüft nur, ob der Port noch offen ist.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # Das Laden des Regelwerks dauert einige Sekunden.
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          lifecycle:
+            # Kurz warten, bis Traefik den Pod aus der Verteilung genommen hat.
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            # RAM: Beim Lasttest mit 1000 parallelen 5-MB-Uploads belegen die
+            # Netzwerkpuffer bis zu 262Mi je Pod. 384Mi reichten einmal nicht (OOMKilled).
+            limits:
+              cpu: 1000m
+              memory: 640Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            # Ausnahme: Das Image erzeugt beim Start seine Konfiguration aus
+            # Vorlagen und schreibt sie nach /etc/nginx und /etc/modsecurity.d.
+            # Ein leeres Volume an diesen Stellen würde mitgelieferte Dateien
+            # verdecken. Deshalb bleibt das Wurzeldateisystem hier schreibbar.
+            # Alle anderen Härtungen gelten unverändert.
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: waf-config
+              mountPath: /etc/nginx/templates/conf.d/default.conf.template
+              subPath: default.conf.template
+              readOnly: true
+            # Kein eigenes Volume für /tmp: Das Image bringt dort vorbereitete
+            # Verzeichnisse für ModSecurity mit, die ein leeres Volume verdecken würde.
+      volumes:
+        - name: waf-config
+          configMap:
+            name: waf-config
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: waf
+  namespace: bbn
+  labels:
+    app: waf
+    tier: security
+    part-of: bikini-bottom-news
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: waf

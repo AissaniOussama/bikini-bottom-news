@@ -1,0 +1,145 @@
+# Vorlage für einen k6-Lasttest als Kubernetes-Job.
+#
+# Benutzung: NICHT direkt mit kubectl anwenden. loadtests/run.sh ersetzt die
+# Platzhalter (__NAME__) und wendet das Ergebnis an. Die Endung .tmpl sorgt
+# dafür, dass "kubectl apply -f loadtests/k8s/" diese Datei überspringt.
+#
+# Platzhalter:
+#   __JOB_NAME__    Name des Jobs, z. B. lt-web-100-1s-20260101-120000
+#   __SCENARIO__    Szenario aus k6/lib/scenarios.js
+#   __SCRIPT__      web.js, data.js, data5mb.js oder report.js
+#   __BASE_URL__    Ziel mit Hostname, z. B. https://news.bikini-bottom.test
+#   __TARGET_IP__   ClusterIP des Service traefik.kube-system.svc. k6 bildet den
+#                   Hostname über die Option hosts auf diese IP ab.
+#   __TIMEOUT__     Timeout je Anfrage, z. B. 120s
+#   __RATE__, __DURATION__, __BODY_BYTES__  optionale Überschreibungen (sonst leer)
+#   __DEADLINE_S__  Sekunden, nach denen Kubernetes den Job abbricht
+#
+# Die Skripte kommen aus der ConfigMap loadtest-scripts, die run.sh mit
+# "kubectl create configmap --from-file" erzeugt. Schlüssel einer ConfigMap
+# dürfen keinen Schrägstrich enthalten, deshalb heißen die Dateien aus lib/
+# dort lib-*.js und werden über items wieder nach lib/ eingehängt.
+#
+# Das Image grafana/k6:1.2.3 muss auf den Workern vorhanden sein, der Cluster
+# hat keine Registry (Import durch scripts/import-images.sh).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: __JOB_NAME__
+  namespace: bbn-loadtest
+  labels:
+    app: loadtest
+    tier: ops
+    part-of: bikini-bottom-news
+    werkzeug: k6
+spec:
+  # Ein Lasttest wird nie automatisch wiederholt, sonst verfälscht er die Messung.
+  backoffLimit: 0
+  activeDeadlineSeconds: __DEADLINE_S__
+  # Falls run.sh abbricht, räumt Kubernetes den Job nach einer Stunde selbst weg.
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: loadtest
+        tier: ops
+        part-of: bikini-bottom-news
+        version: "1.0"
+        werkzeug: k6
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        runAsNonRoot: true
+        # Benutzer k6 des offiziellen Images.
+        runAsUser: 12345
+        runAsGroup: 12345
+        fsGroup: 12345
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: k6
+          image: grafana/k6:1.2.3
+          imagePullPolicy: IfNotPresent
+          # Der Einstiegspunkt des Images ist bereits "k6".
+          args: ["run", "/scripts/__SCRIPT__"]
+          env:
+            - name: SCENARIO
+              value: "__SCENARIO__"
+            - name: BASE_URL
+              value: "__BASE_URL__"
+            - name: TARGET_IP
+              value: "__TARGET_IP__"
+            - name: REQUEST_TIMEOUT
+              value: "__TIMEOUT__"
+            - name: RATE
+              value: "__RATE__"
+            - name: DURATION
+              value: "__DURATION__"
+            - name: BODY_BYTES
+              value: "__BODY_BYTES__"
+            - name: SUMMARY_FILE
+              value: "/results/summary.json"
+            # Keine Nutzungsstatistik nach außen senden.
+            - name: K6_NO_USAGE_REPORT
+              value: "true"
+            - name: HOME
+              value: "/tmp"
+            # Nur für report.js nötig. run.sh legt das Secret aus dem Secret
+            # api-keys der Anwendung an und löscht es nach dem Lauf wieder.
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: loadtest-api-key
+                  key: API_KEY
+                  optional: true
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: 1500m
+              memory: 3Gi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: results
+              mountPath: /results
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: scripts
+          configMap:
+            name: loadtest-scripts
+            items:
+              - key: web.js
+                path: web.js
+              - key: data.js
+                path: data.js
+              - key: data5mb.js
+                path: data5mb.js
+              - key: report.js
+                path: report.js
+              - key: lib-config.js
+                path: lib/config.js
+              - key: lib-scenarios.js
+                path: lib/scenarios.js
+              - key: lib-summary.js
+                path: lib/summary.js
+        - name: results
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

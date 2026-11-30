@@ -1,0 +1,232 @@
+
+Report Summary
+
+┌───────────────────────────────────────────────────────┬──────────┬─────────────────┐
+│                        Target                         │   Type   │ Vulnerabilities │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ /projekt/images/bbn-api_1.0.tar.gz (alpine 3.24.4)    │  alpine  │       10        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/@opentelemetry/api/package.json      │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/accepts/package.json                 │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/array-flatten/package.json           │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/bintrees/package.json                │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/body-parser/package.json             │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/bytes/package.json                   │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/call-bind-apply-helpers/package.json │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/call-bound/package.json              │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/content-disposition/package.json     │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/content-type/package.json            │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/cookie-signature/package.json        │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/cookie/package.json                  │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/debug/package.json                   │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/depd/package.json                    │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/destroy/package.json                 │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/dunder-proto/package.json            │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/ee-first/package.json                │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/encodeurl/package.json               │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/es-define-property/package.json      │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/es-errors/package.json               │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/es-object-atoms/package.json         │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/escape-html/package.json             │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/etag/package.json                    │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/express/package.json                 │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/finalhandler/package.json            │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/forwarded/package.json               │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/fresh/package.json                   │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/function-bind/package.json           │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/get-intrinsic/package.json           │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/get-proto/package.json               │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/gopd/package.json                    │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/has-symbols/package.json             │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/hasown/package.json                  │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/http-errors/package.json             │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/iconv-lite/package.json              │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/inherits/package.json                │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/ipaddr.js/package.json               │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/math-intrinsics/package.json         │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/media-typer/package.json             │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/merge-descriptors/package.json       │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/methods/package.json                 │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/mime-db/package.json                 │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/mime-types/package.json              │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/mime/package.json                    │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/ms/package.json                      │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/negotiator/package.json              │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/object-inspect/package.json          │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/on-finished/package.json             │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/parseurl/package.json                │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/path-to-regexp/package.json          │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/pg-cloudflare/package.json           │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/pg-connection-string/package.json    │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/pg-int8/package.json                 │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/pg-pool/package.json                 │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/pg-protocol/package.json             │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/pg-types/package.json                │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/pg/package.json                      │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/pgpass/package.json                  │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/postgres-array/package.json          │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/postgres-bytea/package.json          │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/postgres-date/package.json           │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/postgres-interval/package.json       │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/prom-client/package.json             │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/proxy-addr/package.json              │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/qs/package.json                      │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/range-parser/package.json            │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/raw-body/package.json                │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/safe-buffer/package.json             │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/safer-buffer/package.json            │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/send/node_modules/ms/package.json    │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/send/package.json                    │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/serve-static/package.json            │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/setprototypeof/package.json          │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/side-channel-list/package.json       │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/side-channel-map/package.json        │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/side-channel-weakmap/package.json    │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/side-channel/package.json            │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/split2/package.json                  │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/statuses/package.json                │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/tdigest/package.json                 │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/toidentifier/package.json            │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/type-is/package.json                 │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/unpipe/package.json                  │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/utils-merge/package.json             │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/vary/package.json                    │ node-pkg │        0        │
+├───────────────────────────────────────────────────────┼──────────┼─────────────────┤
+│ app/node_modules/xtend/package.json                   │ node-pkg │        0        │
+└───────────────────────────────────────────────────────┴──────────┴─────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+/projekt/images/bbn-api_1.0.tar.gz (alpine 3.24.4)
+==================================================
+Total: 10 (UNKNOWN: 0, LOW: 4, MEDIUM: 6, HIGH: 0, CRITICAL: 0)
+
+┌────────────┬─────────────────┬──────────┬────────┬───────────────────┬───────────────┬────────────────────────────────────────────────────────────┐
+│  Library   │  Vulnerability  │ Severity │ Status │ Installed Version │ Fixed Version │                           Title                            │
+├────────────┼─────────────────┼──────────┼────────┼───────────────────┼───────────────┼────────────────────────────────────────────────────────────┤
+│ libcrypto3 │ CVE-2026-107496 │ MEDIUM   │ fixed  │ 3.5.9-r0          │ 3.5.9-r1      │ openssl: openssl: Denial of Service via crafted EC         │
+│            │                 │          │        │                   │               │ certificate in CMS encryption...                           │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-107496                │
+│            ├─────────────────┤          │        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-95691  │          │        │                   │               │ openssl: openssl: Denial of Service via overlapping QUIC   │
+│            │                 │          │        │                   │               │ CRYPTO frame processing                                    │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-95691                 │
+│            ├─────────────────┤          │        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-95692  │          │        │                   │               │ openssl: OpenSSL: Denial of Service via out-of-bounds read │
+│            │                 │          │        │                   │               │ in AES-GCM-SIV                                             │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-95692                 │
+│            ├─────────────────┼──────────┤        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-88822  │ LOW      │        │                   │               │ openssl: openssl: Information disclosure via uninitialized │
+│            │                 │          │        │                   │               │ memory in QUIC peer detection                              │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-88822                 │
+│            ├─────────────────┤          │        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-88823  │          │        │                   │               │ openssl: OpenSSL: Message authentication bypass via        │
+│            │                 │          │        │                   │               │ zero-length AAD update                                     │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-88823                 │
+├────────────┼─────────────────┼──────────┤        │                   │               ├────────────────────────────────────────────────────────────┤
+│ libssl3    │ CVE-2026-107496 │ MEDIUM   │        │                   │               │ openssl: openssl: Denial of Service via crafted EC         │
+│            │                 │          │        │                   │               │ certificate in CMS encryption...                           │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-107496                │
+│            ├─────────────────┤          │        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-95691  │          │        │                   │               │ openssl: openssl: Denial of Service via overlapping QUIC   │
+│            │                 │          │        │                   │               │ CRYPTO frame processing                                    │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-95691                 │
+│            ├─────────────────┤          │        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-95692  │          │        │                   │               │ openssl: OpenSSL: Denial of Service via out-of-bounds read │
+│            │                 │          │        │                   │               │ in AES-GCM-SIV                                             │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-95692                 │
+│            ├─────────────────┼──────────┤        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-88822  │ LOW      │        │                   │               │ openssl: openssl: Information disclosure via uninitialized │
+│            │                 │          │        │                   │               │ memory in QUIC peer detection                              │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-88822                 │
+│            ├─────────────────┤          │        │                   │               ├────────────────────────────────────────────────────────────┤
+│            │ CVE-2026-88823  │          │        │                   │               │ openssl: OpenSSL: Message authentication bypass via        │
+│            │                 │          │        │                   │               │ zero-length AAD update                                     │
+│            │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-88823                 │
+└────────────┴─────────────────┴──────────┴────────┴───────────────────┴───────────────┴────────────────────────────────────────────────────────────┘

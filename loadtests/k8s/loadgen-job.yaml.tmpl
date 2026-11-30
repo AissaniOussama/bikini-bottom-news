@@ -1,0 +1,102 @@
+# Vorlage für einen Lasttest mit dem eigenen Lastgenerator (loadgen.mjs) als
+# Kubernetes-Job.
+#
+# Benutzung: NICHT direkt mit kubectl anwenden. loadtests/run.sh ersetzt die
+# Platzhalter und wendet das Ergebnis an. Gedacht ist die Vorlage vor allem für
+# die Szenarien mit 1000 mal 5 MB, bei denen k6 zu viel Speicher bräuchte.
+#
+# Platzhalter:
+#   __JOB_NAME__    Name des Jobs
+#   __ARGS__        Aufrufparameter von loadgen.mjs als JSON-Liste, z. B.
+#                   ["/scripts/loadgen.mjs","--url","https://news.bikini-bottom.test/api/media?name=lasttest.bin", ...]
+#                   Das Ziel ist die ClusterIP des Service traefik.kube-system.svc,
+#                   übergeben mit --resolve news.bikini-bottom.test:<ClusterIP>.
+#                   Host-Header und TLS-Servername bleiben der Hostname.
+#   __DEADLINE_S__  Sekunden, nach denen Kubernetes den Job abbricht
+#
+# Das Skript kommt aus der ConfigMap loadtest-scripts (siehe k6-job.yaml.tmpl).
+# Das Image node:22-alpine ist dasselbe Basis-Image wie bei der API.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: __JOB_NAME__
+  namespace: bbn-loadtest
+  labels:
+    app: loadtest
+    tier: ops
+    part-of: bikini-bottom-news
+    werkzeug: loadgen
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: __DEADLINE_S__
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: loadtest
+        tier: ops
+        part-of: bikini-bottom-news
+        version: "1.0"
+        werkzeug: loadgen
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        runAsNonRoot: true
+        # Benutzer node des offiziellen Images.
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: loadgen
+          image: node:22-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["node"]
+          args: __ARGS__
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: HOME
+              value: "/tmp"
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: 1500m
+              memory: 3Gi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: results
+              mountPath: /results
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: scripts
+          configMap:
+            name: loadtest-scripts
+            items:
+              - key: loadgen.mjs
+                path: loadgen.mjs
+              - key: leserbrief.json
+                path: leserbrief.json
+        - name: results
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

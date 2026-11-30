@@ -1,0 +1,77 @@
+# Image-Halter: schützt die selbst importierten Images vor der automatischen
+# Bereinigung.
+#
+# Hintergrund: Der Cluster hat keine Registry. Die eigenen Images werden von Hand
+# auf jeden Node importiert (imagePullPolicy: Never). Die Platten der Worker sind
+# klein. Ab 85 % Belegung löscht das Kubelet alle Images, die gerade kein
+# Container benutzt. Ein Node ohne laufenden Frontend-Pod verliert so das
+# Frontend-Image, und ein später dorthin geplanter Pod scheitert mit
+# ErrImageNeverPull. Genau das ist im Betrieb passiert.
+#
+# Lösung: Dieses DaemonSet startet auf jedem Worker je einen schlafenden
+# Container pro eigenem Image. Benutzte Images löscht das Kubelet nicht.
+# Die Container tun nichts und brauchen fast keine Ressourcen.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: image-keeper
+  namespace: bbn
+  labels:
+    app: image-keeper
+    tier: ops
+    part-of: bikini-bottom-news
+spec:
+  selector:
+    matchLabels:
+      app: image-keeper
+  updateStrategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: image-keeper
+        tier: ops
+        part-of: bikini-bottom-news
+        version: "1.0"
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 2
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: keep-api
+          image: bbn-api:1.0
+          imagePullPolicy: Never
+          command: ["sleep", "2147483647"]
+          resources: &klein
+            requests:
+              cpu: 1m
+              memory: 4Mi
+            limits:
+              cpu: 20m
+              memory: 16Mi
+          securityContext: &sicher
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+        - name: keep-frontend
+          image: bbn-frontend:1.0
+          imagePullPolicy: Never
+          command: ["sleep", "2147483647"]
+          resources: *klein
+          securityContext:
+            <<: *sicher
+            runAsUser: 101
+        - name: keep-alert-inbox
+          image: bbn-alert-inbox:1.0
+          imagePullPolicy: Never
+          command: ["sleep", "2147483647"]
+          resources: *klein
+          securityContext: *sicher

@@ -1,0 +1,181 @@
+# Datenbank: PostgreSQL 16 als StatefulSet mit eigenem Volume.
+# Zugangsdaten kommen aus dem Secret db-credentials (erzeugt scripts/deploy.sh).
+# Schema und Startdaten stehen in der ConfigMap db-init (09-db-init.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-svc
+  namespace: bbn
+  labels:
+    app: db
+    tier: database
+    part-of: bikini-bottom-news
+spec:
+  # Normaler ClusterIP statt Headless: Die IP bleibt stabil, auch wenn der Pod
+  # neu startet. Clients bekommen bei einem Ausfall sofort "connection refused"
+  # statt eines DNS-Fehlers, die API erkennt den Ausfall dadurch schnell.
+  type: ClusterIP
+  selector:
+    app: db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: bbn
+  labels:
+    app: db
+    tier: database
+    part-of: bikini-bottom-news
+spec:
+  serviceName: db-svc
+  # Genau eine Instanz: local-path-Volumes sind an einen Node gebunden,
+  # eine zweite Instanz ohne Replikation würde nur Daten auseinanderlaufen lassen.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  updateStrategy:
+    type: RollingUpdate
+  # Das Volume bleibt erhalten, wenn das StatefulSet gelöscht oder verkleinert wird.
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  template:
+    metadata:
+      labels:
+        app: db
+        tier: database
+        part-of: bikini-bottom-news
+        version: "16.0"
+    spec:
+      # Die Datenbank spricht nie mit der Kubernetes-API.
+      automountServiceAccountToken: false
+      # Zeit für einen sauberen Shutdown (Checkpoint schreiben).
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        # uid und gid 70 ist der Benutzer postgres im Alpine-Image.
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          args:
+            # 6 API-Pods mit je 10 Verbindungen plus Exporter und Backup
+            # bleiben sicher unter dieser Grenze.
+            - "-c"
+            - "max_connections=100"
+            # Ein Sechstel des Speicher-Limits, der Rest bleibt für Abfragen.
+            - "-c"
+            - "shared_buffers=128MB"
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: POSTGRES_DB
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: POSTGRES_PASSWORD
+            # Unterverzeichnis, weil Postgres ein leeres Verzeichnis verlangt
+            # und im Wurzelverzeichnis eines Volumes fremde Einträge liegen können.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            # Umlaute in den Artikeln brauchen UTF-8.
+            - name: POSTGRES_INITDB_ARGS
+              value: "--encoding=UTF8"
+          # Start kann beim ersten Mal länger dauern (initdb und Seed).
+          # Solange diese Probe läuft, greifen Liveness und Readiness nicht.
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-p", "5432"]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          # Readiness meldet sich wie die Anwendung mit Benutzer, Passwort und
+          # Datenbank an und führt eine echte Abfrage aus (pg_isready allein prüft
+          # die Anmeldedaten nicht). Über 127.0.0.1, weil der Initialisierungslauf
+          # nur auf dem Unix-Socket lauscht und noch nicht als bereit gelten darf.
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - '[ "$(PGPASSWORD="$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT 1")" = "1" ]'
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          # Liveness prüft nur, ob der Server überhaupt antwortet, und ist geduldig.
+          # Ein unnötiger Neustart der Datenbank wäre schlimmer als kurzes Warten.
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 768Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: db-data
+              mountPath: /var/lib/postgresql/data
+            - name: db-init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            # Schreibbare Laufzeitpfade, weil das Wurzeldateisystem nur lesbar ist.
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: db-init
+          configMap:
+            name: db-init
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: db-data
+        labels:
+          app: db
+          tier: database
+          part-of: bikini-bottom-news
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 2Gi

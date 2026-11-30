@@ -1,0 +1,102 @@
+# alert-inbox: eigener kleiner Dienst, der die Benachrichtigungen des Alertmanagers
+# per Webhook annimmt und als Seite anzeigt. So ist der Versand von Alerts
+# auch ohne externen Messenger nachweisbar.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alert-inbox
+  namespace: bbn-monitoring
+  labels:
+    app: alert-inbox
+    tier: monitoring
+    part-of: bikini-bottom-news
+spec:
+  # Eine Replica, weil die Alerts nur im Speicher des Prozesses liegen.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alert-inbox
+  template:
+    metadata:
+      labels:
+        app: alert-inbox
+        tier: monitoring
+        part-of: bikini-bottom-news
+        version: "1.0"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # uid 1000 ist der Benutzer node im Image.
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: alert-inbox
+          image: bbn-alert-inbox:1.0
+          # Eigenes Image, liegt lokal auf den Nodes (keine Registry).
+          imagePullPolicy: Never
+          env:
+            - name: PORT
+              value: "8080"
+          ports:
+            - name: http
+              containerPort: 8080
+          # Readiness: Server lauscht und nimmt Webhooks an.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          # Liveness: Prozess lebt.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 50m
+              memory: 64Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alert-inbox-svc
+  namespace: bbn-monitoring
+  labels:
+    app: alert-inbox
+    tier: monitoring
+    part-of: bikini-bottom-news
+spec:
+  type: ClusterIP
+  selector:
+    app: alert-inbox
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

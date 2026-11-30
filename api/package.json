@@ -1,0 +1,19 @@
+{
+  "name": "bbn-api",
+  "version": "1.0.0",
+  "description": "REST-Schnittstelle der Bikini Bottom News",
+  "private": true,
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "pg": "^8.23.1",
+    "prom-client": "^15.1.3"
+  }
+}

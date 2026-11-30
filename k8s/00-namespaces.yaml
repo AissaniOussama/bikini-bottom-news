@@ -1,0 +1,22 @@
+# Namespaces der Anwendung.
+# Getrennte Namespaces, damit Anwendung und Überwachung eigene NetworkPolicies,
+# eigene Secrets und eigene Rechte bekommen.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bbn
+  labels:
+    app: bbn
+    tier: ops
+    part-of: bikini-bottom-news
+---
+# Überwachung liegt getrennt, damit ein Fehler in der Anwendung
+# die Überwachung nicht mitreißt und umgekehrt.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bbn-monitoring
+  labels:
+    app: bbn-monitoring
+    tier: monitoring
+    part-of: bikini-bottom-news

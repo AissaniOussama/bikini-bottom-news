@@ -1,0 +1,762 @@
+# Prometheus: sammelt alle 15 s Metriken, wertet die Alert-Regeln aus
+# und meldet ausgelöste Alerts an den Alertmanager.
+# Hinweis: Nach einer Änderung an den ConfigMaps lädt Prometheus die Dateien
+# nicht von selbst neu. Dann hilft `kubectl -n bbn-monitoring rollout restart deployment/prometheus`.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: bbn-monitoring
+  labels:
+    app: prometheus
+    tier: monitoring
+    part-of: bikini-bottom-news
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      scrape_timeout: 10s
+      evaluation_interval: 15s
+      external_labels:
+        projekt: bikini-bottom-news
+
+    rule_files:
+      - /etc/prometheus-rules/*.yml
+
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: ["alertmanager-svc:9093"]
+
+    scrape_configs:
+      # API-Pods einzeln (nicht über den Service), damit jede Replica sichtbar ist.
+      - job_name: bbn-api
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: ["bbn"]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            action: keep
+            regex: api
+          # initContainer erzeugen eigene Ziele, die es nicht zu messen gibt.
+          - source_labels: [__meta_kubernetes_pod_container_init]
+            action: drop
+            regex: "true"
+          # Pods ohne laufenden Prozess (Pending, beendet) nicht als Ausfall zählen.
+          - source_labels: [__meta_kubernetes_pod_phase]
+            action: drop
+            regex: Pending|Succeeded|Failed
+          # Port fest auf 3000, unabhängig von der Port-Angabe im Pod.
+          - source_labels: [__meta_kubernetes_pod_ip]
+            action: replace
+            regex: (.+)
+            replacement: $1:3000
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            target_label: app
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
+
+      # PostgreSQL über den Exporter.
+      - job_name: db-exporter
+        static_configs:
+          - targets: ["db-exporter-svc.bbn.svc:9187"]
+
+      # Zustand der Kubernetes-Objekte (Replicas, Neustarts, HPA, CronJob).
+      # honor_labels, damit namespace und pod der beobachteten Objekte erhalten bleiben.
+      - job_name: kube-state-metrics
+        honor_labels: true
+        static_configs:
+          - targets: ["kube-state-metrics-svc:8080"]
+
+      - job_name: alertmanager
+        static_configs:
+          - targets: ["alertmanager-svc:9093"]
+
+      - job_name: prometheus
+        static_configs:
+          - targets: ["localhost:9090"]
+
+      # Traefik liefert Request-Rate, Statuscodes und Antwortzeiten am Ingress.
+      # k3s aktiviert den Metrik-Port 9100 von Haus aus, an Traefik wird nichts geändert.
+      - job_name: traefik
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: ["kube-system"]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+            action: keep
+            regex: traefik
+          - source_labels: [__meta_kubernetes_pod_container_init]
+            action: drop
+            regex: "true"
+          - source_labels: [__meta_kubernetes_pod_phase]
+            action: drop
+            regex: Pending|Succeeded|Failed
+          - source_labels: [__meta_kubernetes_pod_ip]
+            action: replace
+            regex: (.+)
+            replacement: $1:9100
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+
+      # CPU und Speicher je Container aus dem cAdvisor des Kubelets.
+      # Der Abruf läuft über den Proxy des API-Servers, dafür genügt das Token
+      # des ServiceAccounts und es muss kein Kubelet-Port freigegeben werden.
+      - job_name: kubelet-cadvisor
+        scheme: https
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        authorization:
+          type: Bearer
+          credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - target_label: __address__
+            replacement: kubernetes.default.svc:443
+          - source_labels: [__meta_kubernetes_node_name]
+            regex: (.+)
+            target_label: __metrics_path__
+            replacement: /api/v1/nodes/$1/proxy/metrics/cadvisor
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+        metric_relabel_configs:
+          # Nur die eigenen Namespaces behalten, das spart Speicher.
+          - source_labels: [namespace]
+            action: keep
+            regex: bbn|bbn-monitoring
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alert-rules
+  namespace: bbn-monitoring
+  labels:
+    app: prometheus
+    tier: monitoring
+    part-of: bikini-bottom-news
+data:
+  bbn-alerts.yml: |
+    groups:
+      # ------------------------------------------------------------------
+      # Verfügbarkeit der Dienste
+      # ------------------------------------------------------------------
+      - name: bbn-verfuegbarkeit
+        rules:
+          # Begründung: Ohne eine einzige bereite API-Replica schlägt jeder Datenaufruf fehl.
+          # 30 s entsprechen zwei Messungen, das filtert einen einzelnen Messfehler heraus
+          # und ist trotzdem schnell genug für einen Totalausfall.
+          # Der zweite Teil greift, wenn gar kein API-Pod mehr abgefragt werden kann.
+          - alert: ApiNichtVerfuegbar
+            expr: |
+              sum(kube_deployment_status_replicas_available{namespace="bbn",deployment="api"}) == 0
+              or
+              sum(absent(up{job="bbn-api"} == 1))
+            for: 30s
+            labels:
+              severity: critical
+              dienst: api
+            annotations:
+              summary: "Backend ausgefallen: keine API-Replica verfügbar"
+              description: "Seit mindestens 30 Sekunden ist keine Replica des Deployments api bereit. Artikel, Suche und Formulare funktionieren nicht."
+
+          # Begründung: Bei Updates und beim Hochskalieren fehlen kurz Replicas, das ist normal.
+          # Ein API-Pod ist nach etwa 20 bis 40 s bereit, 2 min liegen deutlich darüber.
+          - alert: BackendReplicasFehlen
+            expr: |
+              kube_deployment_status_replicas_available{namespace="bbn",deployment="api"}
+                < kube_deployment_spec_replicas{namespace="bbn",deployment="api"}
+            for: 2m
+            labels:
+              severity: warning
+              dienst: api
+            annotations:
+              summary: "API hat weniger Replicas als gewünscht"
+              description: "Verfügbar sind {{ $value }} Replicas des Deployments api, gewünscht sind mehr. Ursache in Events und Logs suchen."
+
+          # Begründung wie bei der API: 2 min liegen über der üblichen Startzeit eines Nginx-Pods.
+          # Solange eine Replica läuft, bleibt die Seite erreichbar, deshalb nur warning.
+          - alert: FrontendReplicasFehlen
+            expr: |
+              kube_deployment_status_replicas_available{namespace="bbn",deployment="frontend"}
+                < kube_deployment_spec_replicas{namespace="bbn",deployment="frontend"}
+            for: 2m
+            labels:
+              severity: warning
+              dienst: frontend
+            annotations:
+              summary: "Frontend hat weniger Replicas als gewünscht"
+              description: "Verfügbar sind {{ $value }} Replicas des Deployments frontend. Die Seite läuft ohne Reserve oder gar nicht."
+
+          # Begründung: Die WAF lädt beim Start ihr Regelwerk und braucht dafür bis zu 30 s.
+          # 2 min decken das sicher ab, alles darüber ist ein echtes Problem.
+          - alert: WafReplicasFehlen
+            expr: |
+              kube_deployment_status_replicas_available{namespace="bbn",deployment="waf"}
+                < kube_deployment_spec_replicas{namespace="bbn",deployment="waf"}
+            for: 2m
+            labels:
+              severity: warning
+              dienst: waf
+            annotations:
+              summary: "WAF hat weniger Replicas als gewünscht"
+              description: "Verfügbar sind {{ $value }} Replicas des Deployments waf. Fällt auch die letzte aus, erreicht kein API-Aufruf mehr das Backend."
+
+          # Begründung: Ohne Datenbank funktioniert kein Datenaufruf, deshalb critical ohne Warnstufe.
+          # 30 s (zwei Messungen) verhindern einen Fehlalarm durch eine einzelne verlorene Abfrage.
+          # Der zweite Teil meldet auch den Fall, dass der Exporter selbst nicht antwortet,
+          # denn dann ist der Zustand der Datenbank unbekannt.
+          - alert: DatenbankNichtErreichbar
+            expr: |
+              pg_up{job="db-exporter"} == 0
+              or
+              up{job="db-exporter"} == 0
+            for: 30s
+            labels:
+              severity: critical
+              dienst: db
+            annotations:
+              summary: "Datenbank nicht erreichbar"
+              description: "PostgreSQL antwortet seit mindestens 30 Sekunden nicht (pg_up ist 0 oder der Exporter ist nicht abfragbar). Artikel und Suche stehen nicht zur Verfügung."
+
+          # Begründung: Ein Ziel, das 2 min lang nicht antwortet, hat acht Abfragen in Folge verpasst.
+          # Das ist kein Zufall mehr. Der Exporter der Datenbank hat oben einen eigenen Alert.
+          - alert: TargetDown
+            expr: up{job!="db-exporter"} == 0
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Messziel {{ $labels.job }} antwortet nicht"
+              description: "Prometheus kann {{ $labels.instance }} (Job {{ $labels.job }}) seit 2 Minuten nicht abfragen. Die Überwachung ist an dieser Stelle blind."
+
+      # ------------------------------------------------------------------
+      # Zustand der Pods
+      # ------------------------------------------------------------------
+      - name: bbn-pods
+        rules:
+          # Begründung: Mehr als 3 Neustarts in 10 min heißt, der Container kommt nicht mehr hoch
+          # (CrashLoopBackOff). Kubernetes kann das nicht selbst heilen, deshalb critical.
+          - alert: PodNeustartSchleife
+            expr: |
+              increase(kube_pod_container_status_restarts_total{namespace=~"bbn|bbn-monitoring"}[10m]) > 3
+            labels:
+              severity: critical
+            annotations:
+              summary: "Neustart-Schleife: {{ $labels.pod }}"
+              description: "Container {{ $labels.container }} im Pod {{ $labels.pod }} ({{ $labels.namespace }}) ist in 10 Minuten mehr als dreimal neu gestartet."
+
+          # Begründung: Im Normalbetrieb startet kein Container neu. Schon ein einzelner Neustart
+          # deutet auf einen Absturz, einen OOM-Kill oder eine fehlgeschlagene Liveness-Probe hin.
+          # Kubernetes fängt das ab, deshalb nur warning.
+          - alert: ContainerAbgestuerzt
+            expr: |
+              increase(kube_pod_container_status_restarts_total{namespace=~"bbn|bbn-monitoring"}[5m]) > 0
+            labels:
+              severity: warning
+            annotations:
+              summary: "Container neu gestartet: {{ $labels.pod }}"
+              description: "Container {{ $labels.container }} im Pod {{ $labels.pod }} ({{ $labels.namespace }}) wurde in den letzten 5 Minuten neu gestartet. Grund mit kubectl describe pod prüfen."
+
+          # Begründung: Jeder Dienst ist spätestens nach etwa 40 s bereit. Ein Pod, der länger als
+          # 1 min nicht bereit ist, bekommt keinen Verkehr und fehlt als Kapazität.
+          # Beendete Pods der Sicherung zählen nicht mit (nur Phase Pending oder Running).
+          - alert: PodNichtBereit
+            expr: |
+              kube_pod_status_ready{namespace=~"bbn|bbn-monitoring",condition="true"} == 0
+              and on (namespace, pod)
+              kube_pod_status_phase{namespace=~"bbn|bbn-monitoring",phase=~"Pending|Running"} == 1
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Pod nicht bereit: {{ $labels.pod }}"
+              description: "Der Pod {{ $labels.pod }} ({{ $labels.namespace }}) ist seit über einer Minute nicht bereit und erhält keinen Verkehr."
+
+      # ------------------------------------------------------------------
+      # Ressourcen (Überwachungslimits für die Container)
+      # ------------------------------------------------------------------
+      - name: bbn-ressourcen
+        rules:
+          # Begründung: Der HPA der API skaliert bereits bei 60 % des CPU-Requests, also weit vor
+          # 75 % des Limits. Bleibt ein Container trotzdem 5 min über 75 %, reicht die Skalierung
+          # nicht oder der Dienst skaliert gar nicht (Datenbank, WAF).
+          - alert: CpuHoch
+            expr: |
+              sum by (namespace, pod, container) (
+                rate(container_cpu_usage_seconds_total{namespace=~"bbn|bbn-monitoring",container!="",container!="POD"}[2m])
+              )
+              /
+              sum by (namespace, pod, container) (
+                container_spec_cpu_quota{namespace=~"bbn|bbn-monitoring",container!="",container!="POD"}
+                / container_spec_cpu_period{namespace=~"bbn|bbn-monitoring",container!="",container!="POD"}
+              )
+              > 0.75
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "CPU hoch: {{ $labels.pod }}"
+              description: "Container {{ $labels.container }} im Pod {{ $labels.pod }} nutzt {{ $value | humanizePercentage }} seines CPU-Limits (Warnschwelle 75 % über 5 Minuten)."
+
+          # Begründung: Ab 90 % des Limits wird der Container vom Kernel gedrosselt, die Antwortzeiten
+          # steigen sofort. 2 min filtern kurze Spitzen (Start, Lasttest-Anlauf) heraus.
+          - alert: CpuHoch
+            expr: |
+              sum by (namespace, pod, container) (
+                rate(container_cpu_usage_seconds_total{namespace=~"bbn|bbn-monitoring",container!="",container!="POD"}[1m])
+              )
+              /
+              sum by (namespace, pod, container) (
+                container_spec_cpu_quota{namespace=~"bbn|bbn-monitoring",container!="",container!="POD"}
+                / container_spec_cpu_period{namespace=~"bbn|bbn-monitoring",container!="",container!="POD"}
+              )
+              > 0.90
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "CPU am Limit: {{ $labels.pod }}"
+              description: "Container {{ $labels.container }} im Pod {{ $labels.pod }} nutzt {{ $value | humanizePercentage }} seines CPU-Limits (kritisch ab 90 % über 2 Minuten). Der Container wird gedrosselt."
+
+          # Begründung: Bei 100 % des Speicherlimits beendet der Kernel den Container (OOM-Kill).
+          # 80 % über 5 min lassen genug Zeit, um das Limit zu prüfen oder ein Leck zu suchen.
+          - alert: SpeicherHoch
+            expr: |
+              sum by (namespace, pod, container) (
+                container_memory_working_set_bytes{namespace=~"bbn|bbn-monitoring",container!="",container!="POD"}
+              )
+              /
+              sum by (namespace, pod, container) (
+                container_spec_memory_limit_bytes{namespace=~"bbn|bbn-monitoring",container!="",container!="POD"} > 0
+              )
+              > 0.80
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Speicher hoch: {{ $labels.pod }}"
+              description: "Container {{ $labels.container }} im Pod {{ $labels.pod }} belegt {{ $value | humanizePercentage }} seines Speicherlimits (Warnschwelle 80 % über 5 Minuten)."
+
+          # Begründung: Über 92 % bleiben bei den kleinen Limits nur noch wenige MiB Luft,
+          # der OOM-Kill steht unmittelbar bevor. Deshalb kurze Wartezeit von 2 min.
+          - alert: SpeicherHoch
+            expr: |
+              sum by (namespace, pod, container) (
+                container_memory_working_set_bytes{namespace=~"bbn|bbn-monitoring",container!="",container!="POD"}
+              )
+              /
+              sum by (namespace, pod, container) (
+                container_spec_memory_limit_bytes{namespace=~"bbn|bbn-monitoring",container!="",container!="POD"} > 0
+              )
+              > 0.92
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Speicher am Limit: {{ $labels.pod }}"
+              description: "Container {{ $labels.container }} im Pod {{ $labels.pod }} belegt {{ $value | humanizePercentage }} seines Speicherlimits (kritisch ab 92 % über 2 Minuten). Ein OOM-Kill droht."
+
+          # Begründung: Steht der HPA 10 min am Maximum von 6 Replicas, ist die Reserve aufgebraucht.
+          # Kurze Lastspitzen dürfen das Maximum erreichen, eine Dauerlast braucht eine Entscheidung
+          # (Obergrenze anheben oder Ursache der Last suchen).
+          - alert: HpaAmMaximum
+            expr: |
+              kube_horizontalpodautoscaler_status_current_replicas{namespace="bbn"}
+                >= kube_horizontalpodautoscaler_spec_max_replicas{namespace="bbn"}
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Autoscaler {{ $labels.horizontalpodautoscaler }} am Maximum"
+              description: "Der HPA {{ $labels.horizontalpodautoscaler }} läuft seit 10 Minuten mit der Höchstzahl von {{ $value }} Replicas. Weitere Last kann nicht mehr abgefangen werden."
+
+      # ------------------------------------------------------------------
+      # Verkehr am Ingress (Traefik)
+      # ------------------------------------------------------------------
+      - name: bbn-ingress
+        rules:
+          # Begründung: Im Normalbetrieb gibt es keine 5xx-Antworten. 1 % über 2 min filtert einzelne
+          # Ausreißer heraus (zum Beispiel einen Request während eines Pod-Wechsels).
+          # Die Untergrenze von 0,05 Anfragen je Sekunde verhindert, dass ein einziger
+          # Fehler bei fast leerem Verkehr als hohe Quote erscheint.
+          - alert: Ingress5xx
+            expr: |
+              (
+                sum by (service) (rate(traefik_service_requests_total{service=~"bbn-.+",code=~"5.."}[2m]))
+                /
+                sum by (service) (rate(traefik_service_requests_total{service=~"bbn-.+"}[2m]))
+              ) > 0.01
+              and
+              sum by (service) (rate(traefik_service_requests_total{service=~"bbn-.+"}[2m])) > 0.05
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "5xx-Fehler am Ingress: {{ $labels.service }}"
+              description: "{{ $value | humanizePercentage }} der Anfragen an {{ $labels.service }} enden mit einem 5xx-Status (Warnschwelle 1 % über 2 Minuten)."
+
+          # Begründung: Ab 5 % merkt jede zwanzigste Anfrage den Fehler, das ist eine spürbare Störung.
+          # Deshalb nur 1 min Wartezeit.
+          - alert: Ingress5xx
+            expr: |
+              (
+                sum by (service) (rate(traefik_service_requests_total{service=~"bbn-.+",code=~"5.."}[1m]))
+                /
+                sum by (service) (rate(traefik_service_requests_total{service=~"bbn-.+"}[1m]))
+              ) > 0.05
+              and
+              sum by (service) (rate(traefik_service_requests_total{service=~"bbn-.+"}[1m])) > 0.05
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Viele 5xx-Fehler am Ingress: {{ $labels.service }}"
+              description: "{{ $value | humanizePercentage }} der Anfragen an {{ $labels.service }} enden mit einem 5xx-Status (kritisch ab 5 % über 1 Minute)."
+
+          # Begründung: Statische Dateien liefert Nginx in wenigen Millisekunden aus.
+          # Liegt das 95. Perzentil 5 min über 1 s, ist das Frontend überlastet oder das Netz gestört.
+          # Die API-Routen stecken im Traefik-Dienst der WAF und lassen sich dort nicht trennen,
+          # sie werden deshalb in der nächsten Regel über das Histogramm der API geprüft.
+          - alert: IngressLatenz
+            expr: |
+              histogram_quantile(0.95,
+                sum by (le, service) (rate(traefik_service_request_duration_seconds_bucket{service=~"bbn-frontend-svc-.+"}[5m]))
+              ) > 1
+            for: 5m
+            labels:
+              severity: warning
+              quelle: traefik
+            annotations:
+              summary: "Frontend antwortet langsam"
+              description: "Das 95. Perzentil der Antwortzeit von {{ $labels.service }} liegt bei {{ $value | humanizeDuration }} (Warnschwelle 1 s über 5 Minuten)."
+
+          # Begründung: Normale API-Routen (Artikel, Suche, Leserbrief) antworten im Bereich von
+          # 10 bis 100 ms. 1 s im 95. Perzentil ist das Zehnfache und für Leser deutlich spürbar.
+          # Wochenrückblick (gewollt etwa 2 s) und Medien-Upload (5 MB) sind ausgenommen,
+          # ebenso die technischen Routen.
+          - alert: IngressLatenz
+            expr: |
+              histogram_quantile(0.95,
+                sum by (le, route) (rate(http_request_duration_seconds_bucket{job="bbn-api",route!~"/api/reports/weekly|/api/media|/metrics|/healthz|/readyz"}[5m]))
+              ) > 1
+            for: 5m
+            labels:
+              severity: warning
+              quelle: api
+            annotations:
+              summary: "API-Route {{ $labels.route }} antwortet langsam"
+              description: "Das 95. Perzentil der Antwortzeit von {{ $labels.route }} liegt bei {{ $value | humanizeDuration }} (Warnschwelle 1 s über 5 Minuten)."
+
+      # ------------------------------------------------------------------
+      # Langlaufender Endpunkt (Wochenrückblick)
+      # ------------------------------------------------------------------
+      - name: bbn-wochenrueckblick
+        rules:
+          # Begründung: Ein Wochenrückblick dauert planmäßig etwa 2 s. Bei 4 s wartet eine Anfrage
+          # schon so lange auf einen Render-Platz, wie sie selbst rechnet. Das ist das Zeichen,
+          # dass die Replicas nicht reichen. 3 min geben dem HPA Zeit zu reagieren.
+          - alert: WochenrueckblickLangsam
+            expr: |
+              histogram_quantile(0.95,
+                sum by (le) (rate(http_request_duration_seconds_bucket{job="bbn-api",route="/api/reports/weekly"}[3m]))
+              ) > 4
+            for: 3m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Wochenrückblick langsam"
+              description: "Das 95. Perzentil des Wochenrückblicks liegt bei {{ $value | humanizeDuration }} (normal etwa 2 s, Warnschwelle 4 s über 3 Minuten)."
+
+          # Begründung: 10 s sind das Fünffache der Normaldauer. Ab hier brechen Nutzer ab
+          # und Wiederholungen verschärfen die Last zusätzlich.
+          - alert: WochenrueckblickLangsam
+            expr: |
+              histogram_quantile(0.95,
+                sum by (le) (rate(http_request_duration_seconds_bucket{job="bbn-api",route="/api/reports/weekly"}[2m]))
+              ) > 10
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Wochenrückblick sehr langsam"
+              description: "Das 95. Perzentil des Wochenrückblicks liegt bei {{ $value | humanizeDuration }} (kritisch ab 10 s über 2 Minuten)."
+
+          # Begründung: Bei 2 Replicas mit je 4 Plätzen werden 8 Berichte gleichzeitig gerechnet.
+          # 20 wartende Anfragen bedeuten rund 5 s Wartezeit, das ist noch erträglich,
+          # zeigt aber dauerhaft zu wenig Kapazität. 2 min geben dem HPA Zeit.
+          - alert: RenderWarteschlange
+            expr: sum(bbn_render_queue_length{job="bbn-api"}) > 20
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Warteschlange für Wochenrückblicke wächst"
+              description: "Es warten {{ $value }} Anfragen auf einen Render-Platz (Warnschwelle 20 über 2 Minuten)."
+
+          # Begründung: Selbst mit 6 Replicas (24 Plätze) warten 100 Anfragen über 8 s.
+          # Die Schlange baut sich dann nicht mehr von selbst ab.
+          - alert: RenderWarteschlange
+            expr: sum(bbn_render_queue_length{job="bbn-api"}) > 100
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Warteschlange für Wochenrückblicke läuft über"
+              description: "Es warten {{ $value }} Anfragen auf einen Render-Platz (kritisch ab 100 über 1 Minute)."
+
+      # ------------------------------------------------------------------
+      # Datenbank und Sicherung
+      # ------------------------------------------------------------------
+      - name: bbn-datenbank
+        rules:
+          # Begründung: PostgreSQL erlaubt 100 Verbindungen. Sechs API-Replicas mit je 10 Pool-
+          # Verbindungen plus Exporter und Sicherung kommen auf gut 60. Mehr als 70 heißt,
+          # irgendwo werden Verbindungen nicht zurückgegeben.
+          - alert: DbVerbindungenHoch
+            expr: |
+              sum by (job, instance) (pg_stat_activity_count)
+                / on (job, instance) pg_settings_max_connections
+              > 0.70
+            for: 5m
+            labels:
+              severity: warning
+              dienst: db
+            annotations:
+              summary: "Viele Datenbankverbindungen"
+              description: "{{ $value | humanizePercentage }} der erlaubten Verbindungen sind belegt (Warnschwelle 70 % über 5 Minuten)."
+
+          # Begründung: Bei 100 % lehnt PostgreSQL neue Verbindungen ab, auch die der Sicherung
+          # und des Exporters. 90 % lassen nur noch 10 Verbindungen Reserve.
+          - alert: DbVerbindungenHoch
+            expr: |
+              sum by (job, instance) (pg_stat_activity_count)
+                / on (job, instance) pg_settings_max_connections
+              > 0.90
+            for: 2m
+            labels:
+              severity: critical
+              dienst: db
+            annotations:
+              summary: "Datenbankverbindungen fast aufgebraucht"
+              description: "{{ $value | humanizePercentage }} der erlaubten Verbindungen sind belegt (kritisch ab 90 % über 2 Minuten)."
+
+          # Begründung: Das Volume db-data fasst 2 GiB. Bei 70 % bleibt genug Zeit, das Volume zu
+          # vergrößern oder alte Medien-Einträge und Leserbriefe aufzuräumen.
+          # 2147483648 Bytes sind 2 GiB.
+          - alert: DatenbankGross
+            expr: sum by (job, instance) (pg_database_size_bytes) > 0.70 * 2147483648
+            for: 10m
+            labels:
+              severity: warning
+              dienst: db
+            annotations:
+              summary: "Datenbank belegt über 70 % des Volumes"
+              description: "Die Datenbanken belegen {{ $value | humanize1024 }}B von 2 GiB (Warnschwelle 70 %)."
+
+          # Begründung: Über 90 % reicht der Platz nicht mehr sicher für WAL-Dateien und
+          # temporäre Dateien. Ein volles Volume stoppt PostgreSQL.
+          - alert: DatenbankGross
+            expr: sum by (job, instance) (pg_database_size_bytes) > 0.90 * 2147483648
+            for: 10m
+            labels:
+              severity: critical
+              dienst: db
+            annotations:
+              summary: "Datenbank belegt über 90 % des Volumes"
+              description: "Die Datenbanken belegen {{ $value | humanize1024 }}B von 2 GiB (kritisch ab 90 %)."
+
+          # Begründung: Die Sicherung läuft täglich um 3 Uhr. 26 h sind ein Tag plus 2 h Puffer
+          # für Laufzeit und Wiederholung. Der zweite Teil meldet einen CronJob,
+          # der seit seiner Anlage noch nie erfolgreich war.
+          - alert: BackupVeraltet
+            expr: |
+              time() - kube_cronjob_status_last_successful_time{namespace="bbn",cronjob="db-backup"} > 26 * 3600
+              or
+              (
+                time() - kube_cronjob_created{namespace="bbn",cronjob="db-backup"} > 26 * 3600
+                unless
+                kube_cronjob_status_last_successful_time{namespace="bbn",cronjob="db-backup"}
+              )
+            for: 5m
+            labels:
+              severity: warning
+              dienst: db-backup
+            annotations:
+              summary: "Letzte Datenbanksicherung ist älter als 26 Stunden"
+              description: "Die letzte erfolgreiche Sicherung liegt {{ $value | humanizeDuration }} zurück (oder es gab noch keine). Job-Logs des CronJobs db-backup prüfen."
+
+          # Begründung: Nach 50 h sind zwei Läufe in Folge ausgefallen. Bei einem Datenverlust
+          # gingen jetzt mehr als zwei Tage verloren.
+          - alert: BackupVeraltet
+            expr: |
+              time() - kube_cronjob_status_last_successful_time{namespace="bbn",cronjob="db-backup"} > 50 * 3600
+              or
+              (
+                time() - kube_cronjob_created{namespace="bbn",cronjob="db-backup"} > 50 * 3600
+                unless
+                kube_cronjob_status_last_successful_time{namespace="bbn",cronjob="db-backup"}
+              )
+            for: 5m
+            labels:
+              severity: critical
+              dienst: db-backup
+            annotations:
+              summary: "Datenbanksicherung seit über 50 Stunden ausgefallen"
+              description: "Die letzte erfolgreiche Sicherung liegt {{ $value | humanizeDuration }} zurück (oder es gab noch keine). Zwei Läufe in Folge sind ausgefallen."
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: prometheus-data
+  namespace: bbn-monitoring
+  labels:
+    app: prometheus
+    tier: monitoring
+    part-of: bikini-bottom-news
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: bbn-monitoring
+  labels:
+    app: prometheus
+    tier: monitoring
+    part-of: bikini-bottom-news
+spec:
+  replicas: 1
+  # Recreate, weil das Volume (RWO) nur von einem Pod genutzt werden kann.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+        tier: monitoring
+        part-of: bikini-bottom-news
+        version: "3.5"
+    spec:
+      serviceAccountName: prometheus
+      # Prometheus braucht das Token für Pod-Discovery und cAdvisor.
+      automountServiceAccountToken: true
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.5.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            # 7 Tage laut Konzept, zusätzlich eine Größengrenze unterhalb des Volumes.
+            - --storage.tsdb.retention.time=7d
+            - --storage.tsdb.retention.size=1500MB
+            - --web.listen-address=:9090
+            - --web.enable-lifecycle
+          ports:
+            - name: http
+              containerPort: 9090
+          # Readiness: Konfiguration geladen und Daten eingelesen.
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # Liveness: Prozess antwortet überhaupt.
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 4
+          # Nach einem Neustart liest Prometheus erst sein Protokoll ein, das darf dauern.
+          startupProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+              readOnly: true
+            - name: rules
+              mountPath: /etc/prometheus-rules
+              readOnly: true
+            - name: data
+              mountPath: /prometheus
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-config
+        - name: rules
+          configMap:
+            name: alert-rules
+        - name: data
+          persistentVolumeClaim:
+            claimName: prometheus-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-svc
+  namespace: bbn-monitoring
+  labels:
+    app: prometheus
+    tier: monitoring
+    part-of: bikini-bottom-news
+spec:
+  type: ClusterIP
+  selector:
+    app: prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: http

@@ -1,0 +1,113 @@
+# Rechte für die Überwachung.
+# Prometheus und kube-state-metrics lesen nur, sie ändern nichts am Cluster.
+# Die beiden ClusterRoles sind die einzigen clusterweiten Objekte des Projekts.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus
+  namespace: bbn-monitoring
+  labels:
+    app: prometheus
+    tier: monitoring
+    part-of: bikini-bottom-news
+# Das Token wird nur im Pod von Prometheus eingehängt (dort ausdrücklich aktiviert).
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bbn-prometheus
+  labels:
+    app: prometheus
+    tier: monitoring
+    part-of: bikini-bottom-news
+rules:
+  # Pod- und Node-Discovery sowie cAdvisor über den API-Server-Proxy.
+  - apiGroups: [""]
+    resources:
+      - nodes
+      - nodes/metrics
+      - nodes/proxy
+      - services
+      - endpoints
+      - pods
+    verbs: ["get", "list", "watch"]
+  - nonResourceURLs: ["/metrics"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bbn-prometheus
+  labels:
+    app: prometheus
+    tier: monitoring
+    part-of: bikini-bottom-news
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bbn-prometheus
+subjects:
+  - kind: ServiceAccount
+    name: prometheus
+    namespace: bbn-monitoring
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-state-metrics
+  namespace: bbn-monitoring
+  labels:
+    app: kube-state-metrics
+    tier: monitoring
+    part-of: bikini-bottom-news
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bbn-kube-state-metrics
+  labels:
+    app: kube-state-metrics
+    tier: monitoring
+    part-of: bikini-bottom-news
+rules:
+  # Nur die Ressourcen, die in 93-kube-state-metrics.yaml unter --resources stehen.
+  - apiGroups: [""]
+    resources:
+      - pods
+      - services
+      - persistentvolumeclaims
+    verbs: ["list", "watch"]
+  - apiGroups: ["apps"]
+    resources:
+      - deployments
+      - statefulsets
+      - replicasets
+    verbs: ["list", "watch"]
+  - apiGroups: ["batch"]
+    resources:
+      - cronjobs
+      - jobs
+    verbs: ["list", "watch"]
+  - apiGroups: ["autoscaling"]
+    resources:
+      - horizontalpodautoscalers
+    verbs: ["list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bbn-kube-state-metrics
+  labels:
+    app: kube-state-metrics
+    tier: monitoring
+    part-of: bikini-bottom-news
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bbn-kube-state-metrics
+subjects:
+  - kind: ServiceAccount
+    name: kube-state-metrics
+    namespace: bbn-monitoring

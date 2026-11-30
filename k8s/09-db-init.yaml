@@ -1,0 +1,304 @@
+# Schema und Startdaten der Datenbank.
+# Die Dateien landen in /docker-entrypoint-initdb.d des Postgres-Images.
+# Das Image führt sie nur aus, wenn das Datenverzeichnis leer ist, also
+# genau einmal beim allerersten Start. Spätere Änderungen an dieser ConfigMap
+# wirken deshalb nicht auf eine bestehende Datenbank.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-init
+  namespace: bbn
+  labels:
+    app: db
+    tier: database
+    part-of: bikini-bottom-news
+data:
+  # Die Zahl im Dateinamen legt die Reihenfolge fest: erst Schema, dann Daten.
+  01-schema.sql: |
+    -- Schema der Bikini Bottom News.
+    SET client_encoding = 'UTF8';
+
+    CREATE TABLE articles (
+        id            serial PRIMARY KEY,
+        title         text NOT NULL,
+        teaser        text NOT NULL,
+        body          text NOT NULL,
+        ressort       text NOT NULL,
+        author        text NOT NULL,
+        published_at  timestamptz NOT NULL DEFAULT now(),
+        -- Der Suchindex wird von der Datenbank selbst gepflegt.
+        -- Titel zählen am meisten (A), dann Teaser (B), dann Fließtext (C).
+        search_vector tsvector GENERATED ALWAYS AS (
+            setweight(to_tsvector('german', title), 'A') ||
+            setweight(to_tsvector('german', teaser), 'B') ||
+            setweight(to_tsvector('german', body), 'C')
+        ) STORED
+    );
+
+    -- GIN-Index macht die Volltextsuche schnell.
+    CREATE INDEX articles_search_idx ON articles USING gin (search_vector);
+    -- Passt genau zur Artikelliste: Filter nach Ressort, neueste zuerst.
+    CREATE INDEX articles_ressort_published_idx ON articles (ressort, published_at DESC);
+
+    CREATE TABLE leserbriefe (
+        id         bigserial PRIMARY KEY,
+        name       text NOT NULL,
+        betreff    text NOT NULL,
+        text       text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+    );
+    -- Die Liste der neuesten Leserbriefe sortiert nach Zeit.
+    CREATE INDEX leserbriefe_created_idx ON leserbriefe (created_at DESC);
+
+    -- Von Uploads werden nur Metadaten gespeichert, nicht die Datei selbst.
+    CREATE TABLE media (
+        id           bigserial PRIMARY KEY,
+        name         text NOT NULL,
+        content_type text,
+        size_bytes   bigint NOT NULL,
+        sha256       text NOT NULL,
+        created_at   timestamptz NOT NULL DEFAULT now()
+    );
+
+  02-seed.sql: |
+    -- Startdaten: Meldungen nach Folgen der Serie SpongeBob Schwammkopf,
+    -- frei und mit eigenen Worten im Nachrichtenstil nacherzählt.
+    -- Die Zeitpunkte sind relativ zu now(), damit der Wochenrückblick
+    -- direkt nach der Installation sinnvolle Zahlen liefert.
+    SET client_encoding = 'UTF8';
+
+    INSERT INTO articles (title, teaser, body, ressort, author, published_at) VALUES
+
+    -- Lokales
+    ($t$Sardellen-Ansturm: Neuer Grillkoch rettet die Krosse Krabbe$t$,
+     $t$Ein Reisebus voller hungriger Sardellen stürmte das Restaurant. Ausgerechnet der Bewerber, den man eigentlich loswerden wollte, brachte die Lage unter Kontrolle.$t$,
+     $t$Am Mittag hielt vor der Krossen Krabbe ein voll besetzter Reisebus. Hunderte Sardellen drängten gleichzeitig in den Gastraum und verlangten lautstark nach Krabbenburgern. Kassierer Thaddäus Tentakel und Inhaber Eugene Krabs konnten dem Ansturm nach Augenzeugenberichten nichts entgegensetzen. Gäste befürchteten, die hungrige Menge werde das Lokal auseinandernehmen.
+
+    Kurz zuvor hatten die beiden einen jungen Bewerber namens SpongeBob Schwammkopf auf eine Besorgung geschickt. Er sollte einen hydrodynamischen Pfannenwender mit Turboantrieb auftreiben, ein Gerät, das es nach Überzeugung der beiden gar nicht gibt. Der Bewerber kehrte jedoch genau mit diesem Gerät zurück, stellte sich an den Grill und versorgte die gesamte Kundschaft in Rekordzeit.
+
+    Die Sardellen zogen satt und zufrieden ab, das Restaurant blieb heil. Krabs stellte den Retter noch am selben Tag als Grillkoch ein. Tentakel kommentierte die Personalentscheidung nach Angaben aus dem Umfeld mit einem sehr langen Seufzer.$t$,
+     'Lokales', 'Koralle Klein', now() - interval '3 hours'),
+
+    ($t$Lärmbeschwerde: Quallen-Disco in der Ananas$t$,
+     $t$Eine Qualle, die als Haustier mit nach Hause kam, brachte offenbar ihre ganze Verwandtschaft mit. Der Nachbar fand keinen Schlaf.$t$,
+     $t$Aus der Ananas am Muschelweg dröhnte in der Nacht zum Samstag stundenlang Musik. Nach Informationen dieser Zeitung hatte Bewohner SpongeBob Schwammkopf eine Qualle von den Quallenfeldern mitgebracht, die besonders gern tanzt. Wenig später summten Dutzende weitere Quallen durch das Haus.
+
+    Nachbar Thaddäus Tentakel beschwerte sich mehrfach über den Lärm. Auch der Gastgeber selbst wirkte am frühen Morgen nach Angaben von Zeugen deutlich weniger begeistert als zu Beginn der Feier und hätte die Gäste gern verabschiedet.
+
+    Das Ordnungsamt weist darauf hin, dass Quallen nach 22 Uhr nur noch in Zimmerlautstärke summen dürfen. Ob die Tiere die Satzung kennen, ist nicht bekannt.$t$,
+     'Lokales', 'Koralle Klein', now() - interval '1 day 2 hours'),
+
+    ($t$Krosse Krabbe öffnet rund um die Uhr: Nachtschicht in Angst$t$,
+     $t$Der Inhaber lässt das Restaurant jetzt auch nachts öffnen. In der ersten Schicht sorgte eine Gruselgeschichte für flatternde Nerven.$t$,
+     $t$Eugene Krabs, Inhaber der Krossen Krabbe, hat sein Restaurant auf 24-Stunden-Betrieb umgestellt. Die erste Nachtschicht übernahmen Grillkoch SpongeBob Schwammkopf und Kassierer Thaddäus Tentakel, der von der Idee nach eigenen Angaben wenig hielt.
+
+    Um sich die Zeit zu vertreiben, erzählte Tentakel die Legende eines ehemaligen Kochs, der nachts mit seinem Pfannenwender zurückkehren soll. Kurz darauf begann das Licht zu flackern, und vor der Tür tauchte eine dunkle Gestalt auf. Beide Mitarbeiter gerieten in Panik.
+
+    Die Gestalt entpuppte sich als harmloser Bewerber, der sich für seine Verspätung entschuldigte. Warum das Licht danach trotzdem weiter flackerte, konnte bis Redaktionsschluss niemand erklären.$t$,
+     'Lokales', 'Fritz Flosse', now() - interval '3 days 5 hours'),
+
+    ($t$Hausverkauf am Muschelweg geplatzt$t$,
+     $t$Thaddäus Tentakel wollte sein Haus verkaufen und weit weg ziehen. Bei der Besichtigung benahmen sich die Nachbarn allerdings sehr ungewöhnlich.$t$,
+     $t$Das Haus am Muschelweg 122 stand für wenige Tage zum Verkauf. Eigentümer Thaddäus Tentakel wollte nach eigenen Worten endlich in eine ruhigere Gegend ziehen, möglichst weit weg von seinen Nachbarn.
+
+    Ausgerechnet am Tag der Besichtigung riefen die Nachbarn SpongeBob Schwammkopf und Patrick Star den Gegenteiltag aus. Sie verhielten sich demonstrativ anders als sonst, was die Kaufinteressenten nach Angaben der Maklerin eher verunsicherte als überzeugte.
+
+    Die Interessenten verabschiedeten sich vorzeitig, das Haus ist vorerst vom Markt. Tentakel wollte sich auf Anfrage nicht äußern und schloss das Fenster.$t$,
+     'Lokales', 'Koralle Klein', now() - interval '6 days 1 hour'),
+
+    -- Wirtschaft
+    ($t$Spionage am Grill: Plankton scheitert erneut am Krabbenburger-Rezept$t$,
+     $t$Der Betreiber des Abfalleimers versuchte, über einen Mitarbeiter der Konkurrenz an die Geheimformel zu kommen. Am Ende ging er wieder leer aus.$t$,
+     $t$Sheldon Plankton, Inhaber des Restaurants Abfalleimer, hat einen neuen Versuch unternommen, an die geheime Formel des Krabbenburgers zu gelangen. Nach Informationen dieser Zeitung verschaffte er sich dafür Zugang zum Kopf von Grillkoch SpongeBob Schwammkopf und steuerte ihn von dort aus wie eine Maschine.
+
+    Der Plan kam dem Ziel nach Angaben aus der Krossen Krabbe bedrohlich nahe. Kurz vor dem entscheidenden Moment scheiterte das Vorhaben jedoch, und Plankton musste ohne Rezept abziehen.
+
+    Inhaber Eugene Krabs kündigte an, die Formel künftig noch besser zu schützen. Plankton ließ ausrichten, er habe noch viele weitere Pläne.$t$,
+     'Wirtschaft', 'Berta Barsch', now() - interval '8 hours'),
+
+    ($t$Gurken-Eklat: Das Beweisstück lag unter der Zunge$t$,
+     $t$Ein Stammgast behauptete, auf seinem Burger fehlten die Gurken. Der Grillkoch verlor daraufhin sein Selbstvertrauen, bis die Wahrheit ans Licht kam.$t$,
+     $t$In der Krossen Krabbe hat ein Streit um zwei Gurkenscheiben für Aufregung gesorgt. Ein Stammgast beschwerte sich lautstark, sein Krabbenburger sei ohne Gurken serviert worden. Grillkoch SpongeBob Schwammkopf, der als fehlerfrei gilt, nahm sich den Vorwurf so zu Herzen, dass er danach keinen Burger mehr richtig zusammensetzen konnte.
+
+    Inhaber Eugene Krabs versuchte, seinem Koch mit Übungen wieder auf die Sprünge zu helfen. Die Ergebnisse fielen nach Angaben von Gästen sehr kreativ aus.
+
+    Als der Kunde zurückkehrte, sah der Koch genauer hin. Die angeblich fehlenden Gurken fanden sich unter der Zunge des Gastes. Der Koch steht seitdem wieder fehlerfrei am Grill.$t$,
+     'Wirtschaft', 'Berta Barsch', now() - interval '1 day 20 hours'),
+
+    ($t$Seifenblasenstand am Muschelweg: 25 Cent für die Kunst$t$,
+     $t$Ein Anwohner bietet Seifenblasen für einen Vierteldollar an. Der Nachbar hielt das für Unsinn und wollte es dann doch genau wissen.$t$,
+     $t$Vor der Ananas am Muschelweg steht seit dieser Woche ein selbst gebauter Verkaufsstand. Für 25 Cent dürfen Passanten dort Seifenblasen pusten. Inhaber SpongeBob Schwammkopf schwört auf eine eigene Technik mit vielen Drehungen und Verbeugungen.
+
+    Erster Kunde war Nachbar Patrick Star. Thaddäus Tentakel verfolgte das Treiben zunächst spöttisch von seinem Fenster aus und bezeichnete Seifenblasen als Kinderkram.
+
+    Nach Beobachtungen dieser Zeitung probierte er es später dennoch selbst. Über das Ergebnis schweigt er bis heute.$t$,
+     'Wirtschaft', 'Fritz Flosse', now() - interval '4 days 6 hours'),
+
+    ($t$Schokoriegel an der Haustür: Harte Lehrjahre für zwei Jungunternehmer$t$,
+     $t$Zwei Nachbarn wollten mit Schokoriegeln ins Geschäft kommen. Unterwegs trafen sie auf einen windigen Geschäftsmann und einen sehr aufgeregten Kunden.$t$,
+     $t$SpongeBob Schwammkopf und Patrick Star haben ihr erstes Unternehmen gegründet. Ihr Geschäftsmodell: Schokoriegel, verkauft von Haustür zu Haustür. Das Startkapital bestand nach eigenen Angaben vor allem aus Begeisterung.
+
+    Die Verkaufstour verlief holprig. Ein windiger Geschäftsmann, dem sie unterwegs begegneten, erwies sich nicht als der Mentor, den sie sich erhofft hatten. An einer anderen Tür geriet ein Kunde schon beim Wort Schokolade so außer sich, dass die Verkäufer das Weite suchten.
+
+    Wie viele Riegel am Ende verkauft wurden, wollten die beiden nicht verraten. Sie kündigten an, ihre Strategie zu überarbeiten.$t$,
+     'Wirtschaft', 'Berta Barsch', now() - interval '7 days 3 hours'),
+
+    -- Sport
+    ($t$Großes Schneckenrennen: Überraschungssieg für einen Stein$t$,
+     $t$Favorit war eine reinrassige Rennschnecke, Gary hatte hart trainiert. Gewonnen hat der Teilnehmer, dem niemand etwas zugetraut hatte.$t$,
+     $t$Das große Schneckenrennen von Bikini Bottom hatte in diesem Jahr drei prominente Teilnehmer. Thaddäus Tentakel trat mit einer reinrassigen Rennschnecke an, SpongeBob Schwammkopf mit seiner Hausschnecke Gary. Patrick Star meldete einen Stein namens Rocky.
+
+    Schwammkopf hatte Gary in den Wochen vor dem Rennen nach Angaben von Zeugen ausgesprochen streng trainiert. Am Renntag zeigte sich, dass mehr Druck nicht automatisch mehr Tempo bedeutet. Als Erster über die Ziellinie kam ausgerechnet Rocky.
+
+    Die Rennleitung prüfte das Ergebnis und erkannte es an. Der Sieger gab nach dem Rennen kein Interview.$t$,
+     'Sport', 'Hein Hering', now() - interval '14 hours'),
+
+    ($t$Muskel-Schwindel an der Goo-Lagune: Aufblasbare Arme platzen$t$,
+     $t$Ein Teilnehmer beeindruckte das Strandpublikum mit gewaltigen Oberarmen. Beim Wettkampf stellte sich heraus, dass sie aufgeblasen waren.$t$,
+     $t$An der Goo-Lagune hat ein Kraftsportler für Gesprächsstoff gesorgt. SpongeBob Schwammkopf erschien mit Oberarmen, die selbst gestandene Rettungsschwimmer beeindruckt haben sollen. Eine Bekannte meldete ihn daraufhin für einen Wettbewerb an.
+
+    Vor großem Publikum zeigte sich die Wahrheit: Die Muskeln waren aufblasbar und hielten der Belastung nicht stand. Augenzeugen berichten von einem lauten Zischen.
+
+    Der Sportler räumte den Schwindel ein. Er kündigte an, künftig ehrlich zu trainieren, und wurde am Folgetag bei einem Liegestütz-Versuch beobachtet.$t$,
+     'Sport', 'Hein Hering', now() - interval '2 days 4 hours'),
+
+    ($t$Quallenfischen-Ausflug endet für Anwohner im Krankenhaus$t$,
+     $t$Zwei Nachbarn nahmen den Klarinettisten von nebenan mit auf die Quallenfelder. Für ihn endete der Ausflug mit Verbänden.$t$,
+     $t$Das Quallenfischen gilt als beliebtester Freizeitsport in Bikini Bottom. Thaddäus Tentakel wollte es nach Angaben seiner Nachbarn eigentlich nur einmal ausprobieren. SpongeBob Schwammkopf und Patrick Star stellten ihm dafür Kescher und Fachwissen zur Verfügung.
+
+    Der Ausflug verlief nicht wie geplant. Tentakel wurde mehrfach gestochen und erlebte eine ganze Reihe von Missgeschicken. Am Ende musste er mit zahlreichen Verbänden ins Krankenhaus.
+
+    Seine Nachbarn besuchten ihn dort mit Blumen und einer Einladung zum nächsten Ausflug. Tentakel lehnte ab.$t$,
+     'Sport', 'Koralle Klein', now() - interval '5 days 2 hours'),
+
+    ($t$Karate-Verbot in der Krossen Krabbe$t$,
+     $t$Ein Grillkoch und eine Eichhörnchen-Forscherin liefern sich seit Wochen Karate-Duelle. Jetzt hat der Chef der Krossen Krabbe eine klare Grenze gezogen.$t$,
+     $t$Sandy Cheeks und SpongeBob Schwammkopf gelten als die eifrigsten Karatekämpfer der Stadt. Ihre Übungskämpfe finden nach Angaben von Anwohnern zu jeder Tages- und Nachtzeit statt, gern auch ohne Vorwarnung.
+
+    Nachdem ein Kampf bis an den Arbeitsplatz reichte, hat Eugene Krabs Karate in der Krossen Krabbe untersagt. Sein Grillkoch versprach daraufhin, ganz auf den Sport zu verzichten.
+
+    Ob er das durchhält, gilt als offen. Seine Trainingspartnerin ließ ausrichten, dass sie sich an die Hausordnung eines Restaurants nicht gebunden fühlt.$t$,
+     'Sport', 'Hein Hering', now() - interval '8 days 6 hours'),
+
+    -- Kultur
+    ($t$Sensation beim Bubble Bowl: Tentakels Band begeistert das Stadion$t$,
+     $t$Die Proben galten als Katastrophe, die Musiker als hoffnungslos. Beim Auftritt lieferte die Truppe eine Rockballade, die das Publikum von den Sitzen riss.$t$,
+     $t$Für die Halbzeitshow des Bubble Bowl hatte Thaddäus Tentakel eine eigene Band angekündigt. Nach Recherchen dieser Zeitung existierte die Band zu diesem Zeitpunkt noch gar nicht. Tentakel hatte sie gegenüber seinem alten Rivalen Squilliam erfunden und musste sie innerhalb einer Woche zusammenstellen.
+
+    Die Besetzung kam aus der Nachbarschaft und brachte kaum Erfahrung mit. Die Proben verliefen chaotisch, zwischenzeitlich gab der Dirigent nach Angaben von Beteiligten selbst auf.
+
+    Umso größer war die Überraschung beim Auftritt: Die Band spielte fehlerfrei und mit voller Kraft. Squilliam soll vor Staunen in Ohnmacht gefallen sein.$t$,
+     'Kultur', 'Marina Muschel', now() - interval '20 hours'),
+
+    ($t$Gag mit gerissener Hose: Strandpublikum ist übersättigt$t$,
+     $t$Was an der Goo-Lagune als Lacher begann, wurde zur Dauerschleife. Der Komiker entschuldigte sich schließlich mit einem eigenen Lied.$t$,
+     $t$An der Goo-Lagune sorgte ein Badegast zunächst für großes Gelächter. SpongeBob Schwammkopf riss sich versehentlich die Hose auf und erntete dafür den Applaus des ganzen Strandes.
+
+    In den folgenden Stunden wiederholte er den Gag nach Angaben von Zeugen mehrfach, jedes Mal mit weniger Erfolg. Ein vorgetäuschter Notfall im Wasser stieß schließlich auf deutliche Ablehnung.
+
+    Am Abend griff der Badegast zur Gitarre und trug ein selbst geschriebenes Lied über seinen Fehler vor. Das Publikum nahm die Entschuldigung an.$t$,
+     'Kultur', 'Marina Muschel', now() - interval '2 days 18 hours'),
+
+    ($t$Preis für jahrelanges Nichtstun geht an Patrick Star$t$,
+     $t$Die Jury würdigte, dass niemand in der Stadt länger nichts getan hat als er. Der Preisträger möchte nun auch auf anderen Gebieten glänzen.$t$,
+     $t$Patrick Star hat eine Auszeichnung erhalten. Die Urkunde würdigt, dass er länger nichts getan hat als jeder andere Bewohner von Bikini Bottom. Es ist der erste Preis seiner Laufbahn.
+
+    Der Preisträger zeigte sich gerührt und kündigte an, künftig auch auf anderen Gebieten Erfolge zu sammeln. Sein Nachbar SpongeBob Schwammkopf, dessen Wohnzimmer voller Auszeichnungen hängt, bot ihm dabei Unterstützung an.
+
+    Die Versuche verliefen nach Angaben aus dem Muschelweg bislang wenig erfolgreich. Die Urkunde für das Nichtstun hat inzwischen einen Ehrenplatz unter dem Stein.$t$,
+     'Kultur', 'Fritz Flosse', now() - interval '5 days 20 hours'),
+
+    ($t$Schulungsfilm der Krossen Krabbe erklärt den perfekten Burger, fast$t$,
+     $t$Ein neues Lehrvideo soll künftige Mitarbeiter auf den Alltag am Grill vorbereiten. Die wichtigste Zutat bleibt weiterhin geheim.$t$,
+     $t$Die Krosse Krabbe hat einen Schulungsfilm für neue Mitarbeiter veröffentlicht. Er zeigt Grillkoch SpongeBob Schwammkopf als Musterangestellten und Kassierer Thaddäus Tentakel als Beispiel für den Umgang mit Kundschaft.
+
+    Der Film erklärt in mehreren Kapiteln die Grundregeln des Hauses, von der Begrüßung der Gäste bis zur Zubereitung eines Krabbenburgers. Kritiker loben die klare Gliederung und die ruhige Erzählstimme.
+
+    Ausgerechnet an der spannendsten Stelle, der Enthüllung der geheimen Formel, bricht der Film ab. Die Krosse Krabbe bezeichnet das als Absicht.$t$,
+     'Kultur', 'Marina Muschel', now() - interval '9 days 4 hours'),
+
+    -- Wissenschaft
+    ($t$Tee unter der Luftkuppel: Gäste trocknen fast aus$t$,
+     $t$Forscherin Sandy Cheeks lud zum Tee in ihre luftgefüllte Baumkuppel. Ihre Besucher wollten höflich sein und verschwiegen, dass ihnen das Wasser fehlte.$t$,
+     $t$Die Baumkuppel von Sandy Cheeks ist das einzige luftgefüllte Gebäude in Bikini Bottom. Die Forscherin aus Texas hatte dort ihren neuen Bekannten SpongeBob Schwammkopf zum Tee eingeladen. Später stieß auch Patrick Star dazu.
+
+    Beide Gäste wollten nach eigenen Angaben einen möglichst feinen Eindruck machen. Dass sie ohne Wasser zusehends austrockneten, behielten sie deshalb für sich. Zeugen berichten von auffällig spröden und rissigen Besuchern.
+
+    Erst in letzter Sekunde retteten sich die beiden ins Wasser vor der Kuppel. Die Gastgeberin empfiehlt Besuchern künftig ausdrücklich einen Wasserhelm.$t$,
+     'Wissenschaft', 'Dr. Alma Alge', now() - interval '1 day 8 hours'),
+
+    ($t$Mondmission: Besatzung landete offenbar wieder in Bikini Bottom$t$,
+     $t$Zwei Hobby-Astronauten starteten versehentlich mit der Rakete einer Forscherin. Nach der Landung hielten sie ihre Nachbarn für Außerirdische.$t$,
+     $t$Sandy Cheeks hat in ihrer Baumkuppel eine Rakete für den Flug zum Mond gebaut. Beim Bau half SpongeBob Schwammkopf. Noch vor dem offiziellen Start hoben er und Patrick Star nach Informationen dieser Zeitung versehentlich ab.
+
+    Die Rakete landete kurze Zeit später wieder in Bikini Bottom. Die beiden Insassen waren jedoch überzeugt, auf dem Mond zu sein, und hielten die Bewohner der Stadt für Außerirdische. Mehrere Anwohner berichten, sie seien eingefangen worden.
+
+    Die Forscherin klärte das Missverständnis auf. Für den nächsten Start sucht sie eine Besatzung mit Ortskenntnis.$t$,
+     'Wissenschaft', 'Dr. Alma Alge', now() - interval '3 days 12 hours'),
+
+    ($t$Panik in der Stadt: Raupe verwandelt sich in Schmetterling$t$,
+     $t$Eine harmlose Raupe aus der Baumkuppel veränderte sich über Nacht. Zwei Aufpasser hielten das Ergebnis für ein gefährliches Ungeheuer.$t$,
+     $t$Während einer Reise ließ Sandy Cheeks ihre Tiere in der Obhut von SpongeBob Schwammkopf und Patrick Star. Besonders ans Herz wuchs den beiden eine kleine Raupe, die sie liebevoll pflegten.
+
+    Über Nacht verpuppte sich das Tier und schlüpfte als Schmetterling. Die beiden Aufpasser hielten das Wesen für ein Ungeheuer, das ihre Raupe gefressen habe. Ihre Warnungen verbreiteten sich rasch in der ganzen Stadt.
+
+    Nach ihrer Rückkehr klärte die Forscherin auf: Ein Schmetterling sei völlig ungefährlich und die Verwandlung ein ganz natürlicher Vorgang.$t$,
+     'Wissenschaft', 'Fritz Flosse', now() - interval '6 days 9 hours'),
+
+    ($t$Winterschlaf gestört: Besuch weckt Forscherin$t$,
+     $t$Zwei Nachbarn wollten einer Eichhörnchen-Forscherin während ihres Winterschlafs Gesellschaft leisten. Der Besuch nahm einen frostigen Verlauf.$t$,
+     $t$Eichhörnchen halten Winterschlaf, auch unter Wasser. Sandy Cheeks hatte sich dafür in ihrer Baumkuppel zur Ruhe gelegt und ausdrücklich um ungestörten Schlaf gebeten.
+
+    SpongeBob Schwammkopf und Patrick Star statteten ihr dennoch einen Besuch ab. Nach Einschätzung von Fachleuten ist das Wecken eines Eichhörnchens im Winterschlaf nicht ratsam. Die Forscherin reagierte entsprechend ungehalten.
+
+    Der Besuch endete für die Gäste in Eis und Schnee. Die Forscherin empfiehlt, Winterschläfer grundsätzlich erst im Frühjahr zu besuchen.$t$,
+     'Wissenschaft', 'Dr. Alma Alge', now() - interval '9 days 10 hours'),
+
+    -- Verkehr
+    ($t$Fahrprüfung erneut nicht bestanden: Fahrlehrerin bläht sich auf$t$,
+     $t$Der Prüfling kennt die Theorie auswendig. Am Steuer reichte es wieder nicht, die Prüferin musste sich in Sicherheit aufblasen.$t$,
+     $t$An der Bootsfahrschule von Mrs. Puff ist ein langjähriger Schüler erneut an der praktischen Prüfung gescheitert. SpongeBob Schwammkopf hatte zuvor die schriftliche Prüfung fehlerfrei bestanden, wie schon bei allen früheren Versuchen.
+
+    Kaum saß er am Steuer, verließ das Prüfungsboot die vorgesehene Strecke. Die Fahrlehrerin blähte sich nach Angaben von Zeugen reflexartig zu einer Kugel auf, um den Aufprall abzufedern.
+
+    Verletzt wurde niemand. Ein neuer Prüfungstermin steht bereits fest. Die Stadt prüft, die Leitplanken rund um die Schule zu verstärken.$t$,
+     'Verkehr', 'Paul Pfeilschwanz', now() - interval '5 hours'),
+
+    ($t$Falscher Bus: Ausflügler strandet in Rock Bottom$t$,
+     $t$Nach einem Ausflug stiegen zwei Freunde in die falsche Linie. Nur einer von ihnen erwischte den Bus zurück.$t$,
+     $t$Auf der Rückfahrt von einem Ausflug sind SpongeBob Schwammkopf und Patrick Star versehentlich in Rock Bottom gelandet. Star erwischte dort rechtzeitig den Bus zurück, Schwammkopf nicht.
+
+    In der Tiefe versuchte er stundenlang, eine Rückfahrt zu bekommen. Mehrfach fuhr ihm der Bus vor der Nase davon. Die Einheimischen erwiesen sich als schwer verständlich, aber am Ende hilfsbereit.
+
+    Mit der Hilfe eines Anwohners fand er schließlich den Weg nach Hause. Die Verkehrsbetriebe raten, vor dem Einsteigen genau auf die Liniennummer zu achten.$t$,
+     'Verkehr', 'Paul Pfeilschwanz', now() - interval '2 days 9 hours'),
+
+    ($t$Pizza-Lieferung der Krossen Krabbe wird zur Irrfahrt$t$,
+     $t$Die Krosse Krabbe liefert erstmals Pizza aus. Die Zustellung dauerte deutlich länger als geplant, und der Kunde vermisste etwas.$t$,
+     $t$Zum ersten Mal hat die Krosse Krabbe eine Pizza außer Haus geliefert. Den Auftrag übernahmen Grillkoch SpongeBob Schwammkopf und Kassierer Thaddäus Tentakel mit dem Firmenboot.
+
+    Die Fahrt endete fernab jeder Straße. Die beiden mussten den Rest des Weges zu Fuß zurücklegen, durch Sand, Wind und Wetter. Tentakel bezweifelte unterwegs mehrfach den Sinn des Unternehmens, sein Kollege nicht.
+
+    Die Pizza kam schließlich an. Der Kunde bemängelte jedoch, dass das bestellte Getränk fehlte. Tentakel zeigte sich danach nach Angaben von Zeugen erstaunlich solidarisch mit seinem Kollegen.$t$,
+     'Verkehr', 'Berta Barsch', now() - interval '4 days 14 hours'),
+
+    ($t$Hilfsaufseher jagt Unbekannten und sorgt selbst für Chaos$t$,
+     $t$Ein Fahrschüler durfte einen Tag lang Aufsicht führen. Er weitete seinen Einsatz kurzerhand auf die ganze Stadt aus.$t$,
+     $t$Mrs. Puff hat ihrem Schüler SpongeBob Schwammkopf für einen Tag das Amt des Flurwächters übertragen. Mit Schärpe ausgestattet, beschloss der Schüler, nicht nur in der Schule, sondern in ganz Bikini Bottom für Ordnung zu sorgen.
+
+    Gleichzeitig meldeten Anwohner einen unbekannten Störenfried, der Verkehrschaos und Schäden in der Stadt anrichtete. Der Hilfsaufseher nahm gemeinsam mit Patrick Star die Verfolgung auf.
+
+    Nach Erkenntnissen dieser Zeitung waren Verursacher und Verfolger ein und dieselbe Person. Der Fall wird noch aufgearbeitet.$t$,
+     'Verkehr', 'Paul Pfeilschwanz', now() - interval '7 days 12 hours');
+
+    -- Drei Beispiel-Leserbriefe, damit die Liste im Frontend nicht leer startet.
+    INSERT INTO leserbriefe (name, betreff, text, created_at) VALUES
+    ($t$Helga Heilbutt$t$, $t$Zum Sardellen-Ansturm$t$,
+     $t$Ich war an diesem Mittag in der Krossen Krabbe und kann alles bestätigen. Ohne den neuen Grillkoch wäre vom Gastraum nichts übrig geblieben. Herr Krabs, der junge Mann hat eine Gehaltserhöhung verdient.$t$,
+     now() - interval '1 hour'),
+    ($t$Norbert Neunauge$t$, $t$Gurken gehören auf den Burger$t$,
+     $t$Seit dem Gurken-Eklat prüfe ich jeden Burger gründlich, bevor ich mich beschwere. Ich empfehle das allen Stammgästen, auch unter der eigenen Zunge.$t$,
+     now() - interval '1 day 10 hours'),
+    ($t$Familie Flunder$t$, $t$Lob für die Verkehrsseite$t$,
+     $t$Dank Ihres Berichts über Rock Bottom lesen wir die Liniennummern jetzt doppelt. Unsere Kinder möchten auf keinen Fall dort übernachten.$t$,
+     now() - interval '2 days 1 hour');
