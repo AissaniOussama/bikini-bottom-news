@@ -1,0 +1,76 @@
+BIKINI BOTTOM NEWS · LINKS UND HINWEISE
+=======================================
+Belegarbeit IT-Infrastrukturen, HTW Berlin, Gruppe 2
+
+
+HINWEIS ZUR ZIP-DATEI
+---------------------
+Diese ZIP-Datei enthält den kompletten Quelltext mit Dockerfiles, Manifesten,
+Skripten, Lasttests, Messdaten und Dokumentation, aber NICHT die fertig gebauten
+Images. Die drei Images sind zusammen rund 150 MB groß und hätten die ZIP-Datei
+zu groß gemacht.
+
+Es gibt zwei Wege zu den Images:
+
+1. Selbst bauen (Standardweg der README):
+   ./scripts/build-images.sh 1.0
+   Getestet am 30.11.2026 aus der frisch entpackten ZIP-Datei mit leerem
+   Docker-Cache: alle drei Images in rund 25 s gebaut
+   (docs/TESTPROTOKOLL.md, Abschnitt 18).
+
+2. Fertig herunterladen aus dem GitHub-Release v1.0:
+   https://github.com/AissaniOussama/bikini-bottom-news/releases/tag/v1.0
+   Die Befehle zum Laden stehen in der README.md unter "Start", Schritt 2.
+
+Danach geht es in der README.md mit Schritt 3 weiter (import-images.sh).
+
+
+LINKS
+-----
+GitHub-Repository (Quelltext und Dokumentation):
+  https://github.com/AissaniOussama/bikini-bottom-news
+
+Fertige Images (Release v1.0):
+  https://github.com/AissaniOussama/bikini-bottom-news/releases/tag/v1.0
+
+Projektseite (GitHub Pages, Überblick mit Bildschirmfotos und Ergebnissen):
+  https://aissanioussama.github.io/bikini-bottom-news/
+
+Die Projektseite ist statisch. Die Anwendung selbst, Grafana und die
+Alert-Inbox laufen live nur auf dem Cluster (siehe unten).
+
+
+ANWENDUNG UND GRAFANA AUF DEM CLUSTER
+-------------------------------------
+Erreichbar aus dem HTW-Netz oder per VPN. Vorher in die hosts-Datei des
+eigenen Rechners eintragen (Node-Adresse 10.4.66.200 bis 10.4.66.203):
+
+  10.4.66.201  news.bikini-bottom.test grafana.bikini-bottom.test alerts.bikini-bottom.test
+
+Zeitung:        https://news.bikini-bottom.test/
+Health-Status:  https://news.bikini-bottom.test/api/health
+Alert-Inbox:    https://alerts.bikini-bottom.test/
+
+Grafana:        https://grafana.bikini-bottom.test/
+  BBN Kompakt:     https://grafana.bikini-bottom.test/d/bbn-kompakt
+  BBN Übersicht:   https://grafana.bikini-bottom.test/d/bbn-uebersicht
+  BBN API:         https://grafana.bikini-bottom.test/d/bbn-api
+  BBN Ressourcen:  https://grafana.bikini-bottom.test/d/bbn-ressourcen
+
+Grafana-Login: Benutzer admin, das Passwort liegt im Secret grafana-admin.
+Auf wikub20v auslesen:
+  kubectl -n bbn-monitoring get secret grafana-admin -o jsonpath='{.data.GF_SECURITY_ADMIN_PASSWORD}' | base64 -d; echo
+
+Das Zertifikat ist selbst signiert, der Browser zeigt deshalb einmal eine
+Warnung an.
+
+
+INHALT DER ZIP-DATEI
+--------------------
+README.md                                   Start, Bedienung, Betrieb
+Projektdokumentation_Bikini_Bottom_News.pdf Abschlussdokumentation
+KRITERIEN.md                                Zuordnung zu den Bewertungskriterien
+docs/TESTPROTOKOLL.md                       alle Tests mit Messwerten
+KONZEPT.md, Konzept_...pdf                  Konzept aus der Planungsphase
+api/, frontend/, alert-inbox/               Quelltext mit Dockerfiles
+k8s/, scripts/, loadtests/                  Manifeste, Skripte, Lasttests
