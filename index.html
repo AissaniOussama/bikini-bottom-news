@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bikini Bottom News</title>
+<meta name="description" content="Belegarbeit IT-Infrastrukturen, HTW Berlin: eine Online-Zeitung als Kubernetes-Anwendung auf einem k3s-Cluster.">
+<link rel="icon" href="bilder/signet.svg">
+<style>
+:root {
+  --papier: #faf7f0; --flaeche: #ffffff; --tinte: #1d2730; --leise: #56636f; --linie: #ddd6c8;
+  --akzent: #0b5675; --akzent-hell: #e3eef3; --rot: #b8402f; --gut: #2e7d4f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --papier: #141a1f; --flaeche: #1c242b; --tinte: #e8edf1; --leise: #9aa7b2; --linie: #2e3a44;
+    --akzent: #6cb6d6; --akzent-hell: #1f3340; --rot: #e07a66; --gut: #6cc495;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--papier); color: var(--tinte); font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+a { color: var(--akzent); }
+.rahmen { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+header { border-bottom: 3px double var(--linie); padding: 28px 0 22px; }
+.zeile { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--leise); text-transform: uppercase; letter-spacing: .06em; }
+.kopf { display: flex; align-items: center; gap: 14px; margin: 14px 0 6px; }
+.kopf img { width: 52px; height: 52px; }
+h1 { font-size: clamp(32px, 6vw, 56px); line-height: 1.05; margin: 0; letter-spacing: -.01em; }
+.unter { color: var(--leise); margin: 6px 0 0; max-width: 720px; }
+.knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.knopf { display: inline-block; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--akzent); text-decoration: none; font-weight: 600; font-size: 15px; }
+.knopf.voll { background: var(--akzent); color: var(--papier); }
+main section { padding: 34px 0; border-bottom: 1px solid var(--linie); }
+h2 { font-size: 24px; margin: 0 0 6px; }
+.rubrik { color: var(--rot); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin: 0 0 4px; }
+p.einleitung { margin: 0 0 18px; max-width: 760px; color: var(--leise); }
+figure { margin: 0; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 10px; overflow: hidden; }
+figure img { display: block; width: 100%; height: auto; }
+figcaption { font-size: 14px; color: var(--leise); padding: 10px 14px; border-top: 1px solid var(--linie); }
+.raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.zahl { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 10px; padding: 14px 16px; }
+.zahl b { display: block; font-size: 28px; line-height: 1.1; }
+.zahl span { font-size: 14px; color: var(--leise); }
+table { width: 100%; border-collapse: collapse; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 10px; overflow: hidden; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--linie); vertical-align: top; }
+th { background: var(--akzent-hell); }
+tr:last-child td { border-bottom: 0; }
+.tabelle { overflow-x: auto; }
+.ok { color: var(--gut); font-weight: 600; white-space: nowrap; }
+code { font: 14px Consolas, ui-monospace, monospace; background: var(--akzent-hell); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.hinweis { background: var(--flaeche); border-left: 4px solid var(--akzent); padding: 12px 16px; border-radius: 0 8px 8px 0; margin-top: 16px; font-size: 15px; }
+footer { padding: 26px 0 40px; color: var(--leise); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="rahmen">
+    <div class="zeile"><span>Belegarbeit IT-Infrastrukturen · HTW Berlin</span><span>Gruppe 2 · November 2026</span></div>
+    <div class="kopf"><img src="bilder/signet.svg" alt=""><h1>Bikini Bottom News</h1></div>
+    <p class="unter">Eine kleine Online-Zeitung als Kubernetes-Anwendung auf einem k3s-Cluster mit vier Rechnern: Frontend, Web Application Firewall, API, PostgreSQL, Autoscaling, Monitoring mit Alarmen und Lasttests.</p>
+    <div class="knoepfe">
+      <a class="knopf voll" href="https://github.com/AissaniOussama/bikini-bottom-news">Repository</a>
+      <a class="knopf" href="https://github.com/AissaniOussama/bikini-bottom-news/blob/main/Projektdokumentation_Bikini_Bottom_News.pdf">Dokumentation (PDF)</a>
+      <a class="knopf" href="https://github.com/AissaniOussama/bikini-bottom-news/releases/tag/v1.0">Fertige Images</a>
+      <a class="knopf" href="https://github.com/AissaniOussama/bikini-bottom-news#start">Anleitung zum Start</a>
+    </div>
+  </div>
+</header>
+
+<main class="rahmen">
+  <section>
+    <p class="rubrik">Die Anwendung</p>
+    <h2>Zeitung mit Suche, Leserbriefen und Redaktionsbereich</h2>
+    <p class="einleitung">Leserinnen und Leser rufen Artikel nach Ressorts ab, durchsuchen das Archiv und schreiben Leserbriefe. Die Redaktion erzeugt mit einem API-Schlüssel den Wochenrückblick, einen absichtlich langlaufenden Endpunkt. Diese Seite zeigt Bildschirmfotos. Die Anwendung selbst läuft auf dem Cluster der Hochschule und lässt sich nach der Anleitung im Repository starten.</p>
+    <figure><img src="bilder/startseite.png" alt="Startseite der Bikini Bottom News" loading="lazy"><figcaption>Startseite im Normalbetrieb</figcaption></figure>
+  </section>
+
+  <section>
+    <p class="rubrik">Architektur</p>
+    <h2>Eine Tür nach draußen: Traefik auf Port 443</h2>
+    <p class="einleitung">Jede Anfrage kommt über HTTPS beim Ingress Traefik an. Die Webseite geht direkt ans Frontend, alle Datenanfragen müssen erst durch die WAF (ModSecurity mit OWASP Core Rule Set), bevor sie API und Datenbank erreichen. NetworkPolicies sperren alles, was nicht ausdrücklich erlaubt ist.</p>
+    <figure><img src="bilder/architektur.png" alt="Architekturdiagramm mit Namespaces, Diensten und Verbindungen" loading="lazy"><figcaption>Dienste, Namespaces und Verbindungen im Cluster</figcaption></figure>
+  </section>
+
+  <section>
+    <p class="rubrik">Lasttests</p>
+    <h2>12 von 12 Lasttests ohne Fehler</h2>
+    <p class="einleitung">Die Tests laufen als Kubernetes-Jobs mit k6 und einem eigenen Generator für große Uploads. Sie gehen über Traefik und HTTPS, also denselben Weg wie echte Besucher. Bestanden heißt: 0&nbsp;% Fehler und jede Antwort inhaltlich geprüft.</p>
+    <div class="zahlen">
+      <div class="zahl"><b>1000</b><span>Seitenaufrufe in 1 Sekunde, 95&nbsp;% schneller als 0,62&nbsp;s</span></div>
+      <div class="zahl"><b>10.001</b><span>Anfragen in 10 Minuten Dauerlast, 0 Fehler</span></div>
+      <div class="zahl"><b>1000 × 5 MB</b><span>Uploads in rund 23&nbsp;s, jede Antwort mit Prüfsumme kontrolliert</span></div>
+      <div class="zahl"><b>2 → 6</b><span>API-Pods durch den Autoscaler unter Last</span></div>
+    </div>
+    <figure><img src="bilder/konsole-lasttests.png" alt="Konsolenausgabe bestandener Lasttests" loading="lazy"><figcaption>Bestandene Lasttests in der Konsole</figcaption></figure>
+  </section>
+
+  <section>
+    <p class="rubrik">Monitoring</p>
+    <h2>Grafana, Prometheus und Alarme</h2>
+    <p class="einleitung">Prometheus misst alle 15 Sekunden, 28 Alarmregeln überwachen API, Datenbank, Pods und Ressourcen. Alarme gehen über den Alertmanager per Webhook an eine eigene Alert-Inbox. Die Dashboards laufen live nur auf dem Cluster, hier als Bildschirmfotos.</p>
+    <div class="raster">
+      <figure><img src="bilder/grafana-autoscaler.jpg" alt="Grafana-Diagramm: API-Pods steigen von 2 auf 6 und sinken wieder" loading="lazy"><figcaption>Grafana: Der Autoscaler fährt die API von 2 auf 6 Pods hoch und danach schrittweise zurück</figcaption></figure>
+      <figure><img src="bilder/alert-inbox.png" alt="Alert-Inbox mit ausgelösten und behobenen Alarmen" loading="lazy"><figcaption>Alert-Inbox: Alarme werden ausgelöst und nach der Behebung entwarnt</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <p class="rubrik">Verfügbarkeit</p>
+    <h2>Ausfälle absichtlich herbeigeführt</h2>
+    <p class="einleitung">Während jedes Tests lief eine Dauerabfrage, die jede Antwort protokolliert. Fällt etwas aus, zeigt die Seite eine verständliche Meldung statt einer leeren Seite.</p>
+    <div class="tabelle"><table>
+      <thead><tr><th>Szenario</th><th>Verhalten</th><th>Ergebnis</th></tr></thead>
+      <tbody>
+        <tr><td>Frontend-Pod gelöscht</td><td>Zweiter Pod übernimmt, Ersatz nach 5&nbsp;s</td><td class="ok">349 / 349</td></tr>
+        <tr><td>API-Prozess abgestürzt</td><td>Neustart nach rund 3&nbsp;s, Alarm „ContainerAbgestuerzt“</td><td class="ok">425 / 425</td></tr>
+        <tr><td>Backend komplett aus</td><td>Rotes Banner, Alarm nach rund 60&nbsp;s</td><td class="ok">erkannt</td></tr>
+        <tr><td>Datenbank aus</td><td>Oranges Banner, API nur „nicht bereit“, 0 Neustarts</td><td class="ok">erkannt</td></tr>
+        <tr><td>Worker geleert (drain)</td><td>Pods ziehen auf andere Worker um</td><td class="ok">1381 / 1381</td></tr>
+        <tr><td>Rolling Update und Rollback</td><td>Neuer Pod erst bereit, dann alter weg</td><td class="ok">0 Fehler</td></tr>
+      </tbody>
+    </table></div>
+    <div class="raster" style="margin-top:16px">
+      <figure><img src="bilder/backend-ausfall.png" alt="Rotes Banner bei Backend-Ausfall" loading="lazy"><figcaption>Backend-Ausfall</figcaption></figure>
+      <figure><img src="bilder/datenbank-ausfall.png" alt="Oranges Banner bei Datenbank-Ausfall" loading="lazy"><figcaption>Datenbank-Ausfall</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <p class="rubrik">Sicherheit</p>
+    <h2>Drei Schichten gegen Angriffe</h2>
+    <p class="einleitung">Die WAF blockt bekannte Muster wie SQL-Injection und Cross-Site-Scripting mit 403. Die API nutzt parametrisierte Abfragen, das Frontend zeigt Eingaben nur als Text an. Dazu kommen TLS, Secrets mit Zufallswerten, Container ohne Root-Rechte und ein Image-Scan mit Trivy: 0 kritische und 0 hohe Lücken.</p>
+    <figure><img src="bilder/waf.png" alt="WAF blockt einen Angriff mit Status 403" loading="lazy"><figcaption>Die WAF lehnt einen Angriff ab</figcaption></figure>
+  </section>
+
+  <section>
+    <p class="rubrik">Selbst starten</p>
+    <h2>Auf dem Cluster oder mit den fertigen Images</h2>
+    <p class="einleitung">Die README im Repository beschreibt jeden Schritt. Kurzfassung auf dem Steuerknoten:</p>
+    <div class="tabelle"><table>
+      <tbody>
+        <tr><td><code>./scripts/build-images.sh 1.0</code></td><td>baut die drei eigenen Images (oder die fertigen Archive aus dem Release laden)</td></tr>
+        <tr><td><code>./scripts/import-images.sh 1.0</code></td><td>verteilt sie auf alle Nodes</td></tr>
+        <tr><td><code>./scripts/deploy.sh</code></td><td>Namespaces, Secrets, Zertifikat und alle Manifeste</td></tr>
+        <tr><td><code>./scripts/smoke-test.sh</code></td><td>19 Prüfungen von außen über HTTPS</td></tr>
+      </tbody>
+    </table></div>
+    <p class="hinweis">Die fertigen Images (zusammen rund 150 MB) liegen im <a href="https://github.com/AissaniOussama/bikini-bottom-news/releases/tag/v1.0">Release v1.0</a>, weil sie für die ZIP-Datei der Abgabe zu groß sind. Der Build aus dem Quelltext wurde am 30.11.2026 aus der frisch entpackten Abgabe getestet.</p>
+  </section>
+</main>
+
+<footer class="rahmen">
+  Belegarbeit im Modul IT-Infrastrukturen, HTW Berlin, Gruppe 2. Bikini Bottom und die Figuren sind eine Anspielung auf eine bekannte Zeichentrickserie, die Artikel sind frei erfunden.
+</footer>
+</body>
+</html>
